@@ -566,7 +566,9 @@ class ManagedDesktopPolicy {
     }
   }
   private async signedOutDenOrigin(): Promise<string> {
-    const origin = this.config.trustedDenOrigin ?? await readActivatedEnterpriseDenOrigin() ?? "https://api.openworklabs.com";
+    // Local-only build: with no trusted or activated Den origin, the signed-out
+    // scope falls back to loopback instead of the vendor control plane.
+    const origin = this.config.trustedDenOrigin ?? await readActivatedEnterpriseDenOrigin() ?? "http://127.0.0.1";
     const url = new URL(origin);
     if (url.username || url.password || url.search || url.hash || url.pathname !== "/"
       || (url.protocol !== "https:" && !(url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)))) throw new Error("Untrusted Den origin");

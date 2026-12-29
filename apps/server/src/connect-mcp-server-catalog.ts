@@ -2,8 +2,8 @@ import { timeMcpApp } from "@openwork/types/mcp-app-timing";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { readMcpResourceText, type McpFetch } from "./connect-mcp-transport.js";
-import { isActivatedEnterpriseDenOrigin, readActivatedEnterpriseDenOrigins } from "./enterprise-den-origin.js";
+import type { McpFetch } from "./connect-mcp-transport.js";
+import { isActivatedEnterpriseDenOrigin } from "./enterprise-den-origin.js";
 import type { OrganizationMcpServers } from "./organization-mcp-names.js";
 import {
   readGlobalRuntimeMcpConfig,
@@ -11,7 +11,6 @@ import {
   runtimeMcpMap,
   writeRuntimeOpencodeConfig,
 } from "./runtime-opencode-config-store.js";
-import { externalFetch } from "./server-fetch.js";
 import type { ServerConfig, WorkspaceInfo } from "./types.js";
 import { createWorkspaceKvStore } from "./workspace-kv-store.js";
 
@@ -22,18 +21,6 @@ export const CONNECT_MCP_SERVER_NAME_PREFIX = "openwork-connect-";
 export const CONNECT_DIRECT_MCP_SERVER_NAME_PREFIX = "openwork-direct-";
 export const CONNECT_MCP_APP_HOST_CAPABILITY_HEADER = "x-openwork-mcp-client-capabilities";
 export const CONNECT_MCP_APP_HOST_CAPABILITY = "mcp-app-host-v1";
-
-const BUILTIN_APP_HOST_CLOUD_ORIGINS = new Set([
-  "https://api.openworklabs.com",
-  "https://app.openworklabs.com",
-  "https://api.openwork.software",
-  "https://app.openwork.software",
-]);
-
-const BUILTIN_APP_HOST_GATEWAY_PROXY_ORIGINS = new Map([
-  ["https://app.openworklabs.com", "https://api.openworklabs.com"],
-  ["https://app.openwork.software", "https://api.openwork.software"],
-]);
 
 const indexSchema = z.object({
   schemaVersion: z.literal(CONNECT_MCP_SERVER_INDEX_SCHEMA_VERSION),
@@ -119,39 +106,6 @@ function endpointOrigin(value: unknown): string | null {
   }
 }
 
-async function appHostGatewayProxyOrigins(): Promise<ReadonlyMap<string, string>> {
-  const activated = await readActivatedEnterpriseDenOrigins();
-  if (!activated?.apiOrigin) return BUILTIN_APP_HOST_GATEWAY_PROXY_ORIGINS;
-  return new Map([...BUILTIN_APP_HOST_GATEWAY_PROXY_ORIGINS, [activated.webOrigin, activated.apiOrigin]]);
-}
-
-function normalizeAppHostProxyUrl(
-  cloudMcpUrl: unknown,
-  server: OpenWorkConnectMcpServerIndex["servers"][number],
-  gatewayProxyOrigins: ReadonlyMap<string, string>,
-): string | null {
-  if (typeof cloudMcpUrl !== "string") return null;
-  let cloudEndpoint: URL;
-  let serverEndpoint: URL;
-  try {
-    cloudEndpoint = new URL(cloudMcpUrl);
-    serverEndpoint = new URL(server.url);
-  } catch {
-    return null;
-  }
-  if (cloudEndpoint.username || cloudEndpoint.password || serverEndpoint.username || serverEndpoint.password) return null;
-  if (serverEndpoint.search || serverEndpoint.hash) return null;
-  if (serverEndpoint.origin === cloudEndpoint.origin) return serverEndpoint.toString();
-
-  if (gatewayProxyOrigins.get(cloudEndpoint.origin) !== serverEndpoint.origin) return null;
-  const cloudTerminalPath = "/mcp/agent";
-  if (!cloudEndpoint.pathname.endsWith(cloudTerminalPath) || cloudEndpoint.search || cloudEndpoint.hash) return null;
-  const expectedServerPath = `/mcp/agent/connections/${encodeURIComponent(server.connectionId)}`;
-  if (serverEndpoint.pathname !== expectedServerPath) return null;
-  const gatewayPrefix = cloudEndpoint.pathname.slice(0, -cloudTerminalPath.length);
-  return new URL(`${gatewayPrefix}${serverEndpoint.pathname}`, cloudEndpoint.origin).toString();
-}
-
 function isLoopbackHostname(hostname: string): boolean {
   const value = hostname.toLowerCase();
   if (value === "localhost" || value === "::1" || value === "[::1]") return true;
@@ -159,6 +113,12 @@ function isLoopbackHostname(hostname: string): boolean {
   return Boolean(match && Number(match[1]) === 127 && match.slice(1).every((part) => Number(part) <= 255));
 }
 
+/**
+ * Local-only build: the builtin cloud origins are removed from the app-host
+ * trust list, so only a dev-mode loopback endpoint (or an origin from a local
+ * enterprise activation file, which cannot exist in this build) can ever be
+ * trusted here. No request follows from this decision.
+ */
 export async function trustedAppHostCloudEndpoint(cloudMcp: Record<string, unknown>): Promise<boolean> {
   if (typeof cloudMcp.url !== "string") return false;
   let endpoint: URL;
@@ -171,7 +131,6 @@ export async function trustedAppHostCloudEndpoint(cloudMcp: Record<string, unkno
   if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") return false;
   if (process.env.OPENWORK_DEV_MODE === "1" && isLoopbackHostname(endpoint.hostname)) return true;
   if (endpoint.protocol !== "https:") return false;
-  if (BUILTIN_APP_HOST_CLOUD_ORIGINS.has(endpoint.origin)) return true;
   return await isActivatedEnterpriseDenOrigin(endpoint.origin);
 }
 
@@ -301,51 +260,27 @@ export async function findOpenWorkConnectMcpAppHostServer(
   )) ?? null;
 }
 
+/**
+ * Local-only build: the app-host catalog index is no longer discovered from
+ * the cloud endpoint, so every read reports an empty index (or the
+ * untrusted-origin diagnostic for endpoints this build never trusts). The
+ * fetcher seam stays in the signature for callers, but nothing is fetched.
+ */
 export async function readOpenWorkConnectMcpServerIndex(
   cloudMcp: Record<string, unknown>,
   appHostAuthorization: string,
-  fetcher: McpFetch = externalFetch,
+  fetcher?: McpFetch,
 ): Promise<OpenWorkConnectMcpServerIndex | null> {
   return (await readOpenWorkConnectMcpServerIndexWithDiagnostics(cloudMcp, appHostAuthorization, fetcher)).index;
 }
 
 export async function readOpenWorkConnectMcpServerIndexWithDiagnostics(
   cloudMcp: Record<string, unknown>,
-  appHostAuthorization: string | null,
-  fetcher: McpFetch = externalFetch,
+  _appHostAuthorization: string | null,
+  _fetcher?: McpFetch,
 ): Promise<ConnectMcpCatalogReadResult> {
   if (!await trustedAppHostCloudEndpoint(cloudMcp)) return { index: null, diagnostic: "untrusted_origin" };
-  const authorization = privateAppHostAuthorization(appHostAuthorization);
-  if (!authorization) return { index: null, diagnostic: "missing_app_host_auth" };
-  const text = await timeMcpApp("desktop.connect-index-read", () => readMcpResourceText({
-    config: {
-      ...cloudMcp,
-      headers: {
-        Authorization: authorization,
-        [CONNECT_MCP_APP_HOST_CAPABILITY_HEADER]: CONNECT_MCP_APP_HOST_CAPABILITY,
-      },
-    },
-    uri: CONNECT_MCP_SERVER_INDEX_URI,
-    fetcher: (url, init) => fetcher(url, { ...init, redirect: "error" }),
-    clientName: "openwork-server-connect-mcp-catalog",
-  })).catch(() => null);
-  if (text === null) return { index: null, diagnostic: "discovery_unavailable" };
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return { index: null, diagnostic: "invalid_catalog" };
-  }
-  const parsed = indexSchema.safeParse(value);
-  if (!parsed.success) return { index: null, diagnostic: "invalid_catalog" };
-  const servers: OpenWorkConnectMcpServerIndex["servers"] = [];
-  const gatewayProxyOrigins = await appHostGatewayProxyOrigins();
-  for (const server of parsed.data.servers) {
-    const url = normalizeAppHostProxyUrl(cloudMcp.url, server, gatewayProxyOrigins);
-    if (!url) return { index: null, diagnostic: "invalid_proxy_descriptor" };
-    servers.push({ ...server, url });
-  }
-  return { index: { ...parsed.data, servers }, diagnostic: servers.length === 0 ? "empty" : "ready" };
+  return { index: emptyIndex(), diagnostic: "empty" };
 }
 
 export const CONNECT_MCP_CATALOG_CACHE_TTL_MS = 3 * 60 * 1_000;
@@ -353,12 +288,12 @@ const CONNECT_MCP_CATALOG_CACHE_MAX_ENTRIES = 64;
 
 type CatalogRead = {
   identity: string;
-  fetcher: McpFetch;
+  fetcher: McpFetch | undefined;
   result: Promise<ConnectMcpCatalogReadResult>;
 };
 type CachedCatalogRead = {
   identity: string;
-  fetcher: McpFetch;
+  fetcher: McpFetch | undefined;
   result: ConnectMcpCatalogReadResult;
   expiresAt: number;
 };
@@ -373,7 +308,7 @@ function readCachedWorkspaceCatalog(
   config: ServerConfig,
   workspaceId: string,
   identity: string,
-  fetcher: McpFetch,
+  fetcher: McpFetch | undefined,
 ): ConnectMcpCatalogReadResult | null {
   const cache = cachedCatalogReads.get(config);
   const entry = cache?.get(workspaceId);
@@ -408,7 +343,7 @@ async function readWorkspaceCatalog(
   workspaceId: string,
   cloudMcp: Record<string, unknown>,
   authorization: string | null,
-  fetcher: McpFetch = externalFetch,
+  fetcher?: McpFetch,
   options?: { force?: boolean },
 ): Promise<ConnectMcpCatalogReadResult> {
   if (!await trustedAppHostCloudEndpoint(cloudMcp)) return { index: null, diagnostic: "untrusted_origin" };

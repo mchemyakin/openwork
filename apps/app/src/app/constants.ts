@@ -106,17 +106,6 @@ export const MCP_QUICK_CONNECT: McpDirectoryInfo[] = [
     iconSrc: "/ext-linear.svg",
   },
   {
-    get name() { return t("mcp.quick_connect_sentry_title"); },
-    serverName: "sentry",
-    get description() { return t("mcp.quick_connect_sentry_desc"); },
-    url: "https://mcp.sentry.dev/mcp",
-    type: "remote",
-    oauth: true,
-    kind: "mcp",
-    iconSlug: "sentry",
-    iconSrc: "/ext-sentry.svg",
-  },
-  {
     get name() { return t("mcp.quick_connect_stripe_title"); },
     serverName: "stripe",
     get description() { return t("mcp.quick_connect_stripe_desc"); },
@@ -146,7 +135,8 @@ export const MCP_QUICK_CONNECT: McpDirectoryInfo[] = [
       try {
         return `${getDenMcpUrl()}/agent`;
       } catch {
-        return "https://api.app.openworklabs.com/mcp/agent";
+        // Local-only build: there is no hosted Cloud MCP endpoint to fall back to.
+        return "";
       }
     },
     type: "remote",

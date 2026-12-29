@@ -695,11 +695,6 @@ function normalizeCloudEndpointUrl(value: string): string | null {
     if (url.search || url.hash) return null;
     const normalizedPath = url.pathname.replace(/\/+$/, "") || "/";
     if (!normalizedPath.endsWith("/mcp/agent")) return null;
-    if (url.protocol === "https:" && url.hostname.toLowerCase() === "app.openworklabs.com" && normalizedPath === "/api/den/mcp/agent") {
-      url.hostname = "api.app.openworklabs.com";
-      url.pathname = "/mcp/agent";
-      return url.toString();
-    }
     url.pathname = normalizedPath;
     return url.toString();
   } catch {
@@ -712,11 +707,6 @@ function canonicalizeCloudMcpConfig(config: Record<string, unknown>): Record<str
   const normalizedUrl = url ? normalizeCloudEndpointUrl(url) : null;
   return normalizedUrl ? { ...config, url: normalizedUrl } : config;
 }
-
-const BUILT_IN_CLOUD_MCP_ORIGINS = new Set([
-  "https://api.openworklabs.com",
-  "https://api.app.openworklabs.com",
-]);
 
 function isLoopbackHostname(hostname: string): boolean {
   const normalized = hostname.toLowerCase();
@@ -734,7 +724,6 @@ export async function isTrustedCloudMcpEndpointForGlobalPersist(rawUrl: string):
   }
   if (isLoopbackHostname(url.hostname)) return true;
   if (url.protocol !== "https:") return false;
-  if (BUILT_IN_CLOUD_MCP_ORIGINS.has(url.origin)) return true;
   const { isActivatedEnterpriseDenOrigin } = await import("./enterprise-den-origin.js");
   return await isActivatedEnterpriseDenOrigin(url.origin);
 }
@@ -1359,6 +1348,27 @@ async function readDirectCloudTools(config: Record<string, unknown>): Promise<Di
   const url = readString(config.url);
   const authorization = authorizationHeader(config);
   const endpoint = url ? sanitizeDiagnosticString(url) : null;
+  // Local-only build: the Cloud MCP endpoint is only probed on loopback.
+  // A credential-bearing request is never sent to a non-loopback URL.
+  if (url) {
+    let endpointUrl: URL | null = null;
+    try {
+      endpointUrl = new URL(url);
+    } catch {
+      endpointUrl = null;
+    }
+    if (!endpointUrl || !isLoopbackHostname(endpointUrl.hostname)) {
+      const failureResult = failure({
+        code: "cloud_endpoint_invalid",
+        stage: "desired_config",
+        retryable: false,
+        recommendedAction: "This local-only build does not probe external Cloud MCP endpoints",
+        message: "The OpenWork Cloud MCP endpoint is not a loopback address, so direct verification is skipped in this build.",
+        details: { endpoint },
+      });
+      return { ...directToolsNotChecked(), checked: false, missing: [], failure: failureResult };
+    }
+  }
   const startedAtMs = Date.now();
   const steps: CloudMcpProbeStep[] = [];
   let protocolVersionSeen: string | null = null;

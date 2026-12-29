@@ -1,7 +1,7 @@
 import { cloudComputerCall, cloudComputerFor, cloudComputerJson, startCloudComputerBridge } from "./cloud-computer.js";
 import { invalidateOpenWorkConnectSkillCatalogCache } from "./connect-skill-catalog.js";
 import { createV2SessionHomes, nativeSession, nativeSessionDirectory, readPendingSession } from "./opencode-v2-session-home.js";
-import { createNativeCloudMcpResolver, createRoutedCloudMcpRegistrar } from "./cloud-mcp-v2.js";
+import { createNativeCloudMcpResolver } from "./cloud-mcp-v2.js";
 import { managedDesktopPolicy } from "./managed-desktop-policy.js";
 import { resolveModuleDestination } from "./module-destinations.js";
 import { createServiceBroker } from "./module-services.js";
@@ -145,7 +145,7 @@ import { createNativeClaudeImportEngine, registerClaudeImportRoutes } from "./ro
 import { registerOpencodeConnectionsImportRoutes } from "./routes/opencode-connections-import.js";
 import { registerUiControlRoutes } from "./routes/ui-control.js";
 import { registerWorkspaceRoutes } from "./routes/workspaces.js";
-import { registerCloudMcpRoutes } from "./routes/cloud-mcp.js";
+
 import { UiControlMailbox } from "./ui-control.js";
 import { captureServerException, isExpectedRequestCancellation } from "./telemetry.js";
 import {
@@ -3027,29 +3027,6 @@ function createRoutes(
         emitReloadEvent(ctx.reloadEvents, workspace, "mcp", { type: "mcp", name, action: result.action });
       },
     }),
-  });
-
-  registerCloudMcpRoutes({
-    nativeEngineForWorkspace,
-    routes,
-    config,
-    jsonResponse,
-    readJsonBody,
-    ensureWritable,
-    requireClientScope,
-    resolveWorkspace,
-    resolveOpencodeDirectory,
-    createWorkspaceOpencodeClient,
-    refreshRegistrationFromLiveStatus: refreshEngineMcpRegistrationFromLiveStatus,
-    registerRuntimeMcp: createRoutedCloudMcpRegistrar(engineV2Preview, (routeConfig, workspace, onlyNames, options) =>
-      syncRuntimeMcpToOpencodeEngine(
-        routeConfig,
-        workspace,
-        onlyNames,
-        options,
-        engineMcpServerState,
-      )),
-    serverMetadata: { serverVersion: SERVER_VERSION, expectedOpencodeVersion: OPENCODE_VERSION },
   });
 
   addRoute(routes, "POST", "/workspace/:id/diagnostics/agent-context", "client", async (ctx) => {

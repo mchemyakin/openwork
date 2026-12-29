@@ -13,7 +13,6 @@ import {
   watchDiskSpace,
   watchedDiskFreeMegabytes,
 } from "../src/disk-space.js";
-import { captureServerException, resetDiskFullReportsForTests, type ServerTelemetryContext } from "../src/telemetry.js";
 
 function fsError(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
@@ -66,25 +65,14 @@ test("an unhandled full-disk failure answers 507 with what to do; anything else 
   expect([other.status, other.code, other.message]).toEqual([500, "internal_error", "Unexpected server error"]);
 });
 
-type Report = { error: unknown; context: ServerTelemetryContext | undefined };
-let reports: Report[] = [];
 let directory = "";
 
 beforeEach(() => {
-  reports = [];
-  resetDiskFullReportsForTests();
   directory = mkdtempSync(join(tmpdir(), "openwork-disk-space-"));
   watchDiskSpace(directory);
-  globalThis.__openworkDesktopTelemetry = {
-    captureException: (error, context) => {
-      reports.push({ error, context });
-      return true;
-    },
-  };
 });
 
 afterEach(() => {
-  globalThis.__openworkDesktopTelemetry = undefined;
   rmSync(directory, { recursive: true, force: true });
 });
 
@@ -111,27 +99,4 @@ test("the space left is read for a real folder and unknown for one that is gone"
   expect(watchedDiskFreeMegabytes()).toBeGreaterThanOrEqual(0);
   watchDiskSpace(join(directory, "missing"));
   expect(watchedDiskFreeMegabytes()).toBeNull();
-});
-
-test("full-disk failures are reported once per interval as one grouped warning with the space left", () => {
-  const route = { method: "POST", route: "/workspace/ws_1/mcp/openwork-cloud/reconcile" };
-
-  expect(captureServerException(sqliteFullError(), route)).toBe(true);
-  // The retries that follow, and other writes failing for the same reason, add nothing.
-  expect(captureServerException(sqliteFullError(), route)).toBe(false);
-  expect(captureServerException(fsError("ENOSPC", "ENOSPC: no space left on device, write"), { method: "PUT", route: "/env" })).toBe(false);
-
-  expect(reports).toHaveLength(1);
-  const context = reports[0]?.context;
-  expect(context).toMatchObject({ surface: "server", ...route, fingerprint: ["disk-full"], level: "warning" });
-  expect(context?.tags?.["disk.free_mb"]).toMatch(/^\d+$/);
-});
-
-test("other errors are reported every time, ungrouped", () => {
-  expect(captureServerException(sqliteFullError(), { route: "/a" })).toBe(true);
-  expect(captureServerException(new Error("boom"), { route: "/b" })).toBe(true);
-  expect(captureServerException(new Error("boom"), { route: "/b" })).toBe(true);
-
-  expect(reports).toHaveLength(3);
-  expect(reports[1]?.context).toEqual({ surface: "server", route: "/b" });
 });

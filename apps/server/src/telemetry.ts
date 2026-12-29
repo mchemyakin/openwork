@@ -1,5 +1,3 @@
-import { isDiskFullError, watchedDiskFreeMegabytes } from "./disk-space.js";
-
 export type ServerTelemetryContext = {
   method?: string;
   route?: string;
@@ -9,14 +7,6 @@ export type ServerTelemetryContext = {
   tags?: Record<string, string>;
   requestSignal?: AbortSignal;
 };
-
-export type OpenworkDesktopTelemetry = {
-  captureException: (error: unknown, context?: ServerTelemetryContext) => boolean;
-};
-
-declare global {
-  var __openworkDesktopTelemetry: OpenworkDesktopTelemetry | undefined;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -45,33 +35,13 @@ export function isExpectedRequestCancellation(error: unknown, requestSignal: Abo
   return false;
 }
 
-const DISK_FULL_REPORT_INTERVAL_MS = 10 * 60 * 1000;
-let lastDiskFullReportAt: number | null = null;
-
-function diskFullReport(): Pick<ServerTelemetryContext, "fingerprint" | "level" | "tags"> | null {
-  const now = Date.now();
-  if (lastDiskFullReportAt !== null && now - lastDiskFullReportAt < DISK_FULL_REPORT_INTERVAL_MS) return null;
-  lastDiskFullReportAt = now;
-  const freeMegabytes = watchedDiskFreeMegabytes();
-  return {
-    fingerprint: ["disk-full"],
-    level: "warning",
-    tags: { "disk.free_mb": freeMegabytes === null ? "unknown" : String(freeMegabytes) },
-  };
-}
-
-export function resetDiskFullReportsForTests(): void {
-  lastDiskFullReportAt = null;
-}
-
-export function captureServerException(error: unknown, context: ServerTelemetryContext = {}): boolean {
-  const { requestSignal, ...telemetryContext } = context;
-  if (isExpectedRequestCancellation(error, requestSignal)) return false;
-  const diskFull = isDiskFullError(error) ? diskFullReport() : undefined;
-  if (diskFull === null) return false;
-  return globalThis.__openworkDesktopTelemetry?.captureException(error, {
-    surface: "server",
-    ...telemetryContext,
-    ...diskFull,
-  }) ?? false;
+/**
+ * Local-only build: server-side exception reporting is removed. There is no
+ * telemetry hook to forward to and no disk-full report channel; errors stay in
+ * the local server logs. Kept as an explicit no-op so the error paths in the
+ * server keep their shape, and always returning false matches the production
+ * behaviour of the removed implementation when no desktop hook was installed.
+ */
+export function captureServerException(_error: unknown, _context: ServerTelemetryContext = {}): boolean {
+  return false;
 }
