@@ -64,15 +64,6 @@
       "override": null
     },
     {
-      "host": "api.openwork.software",
-      "kind": "fetched",
-      "components": ["server"],
-      "purpose": "Legacy hosted OpenWork Connect API origin retained for older Cloud configurations.",
-      "requirement": "optional",
-      "blockedEffect": "Older hosted configurations that still use the legacy API origin cannot reconcile OpenWork Connect or native MCP Apps.",
-      "override": "self-hosted Den API origin"
-    },
-    {
       "host": "api.openworklabs.com",
       "kind": "fetched",
       "components": ["installer", "server"],
@@ -107,15 +98,6 @@
       "requirement": "opt-in",
       "blockedEffect": "The configured Daytona computer cannot connect; local computer use and other targets are unaffected.",
       "override": "OPENWORK_COMPUTER_DAYTONA_SANDBOX / DAYTONA_API_URL / DAYTONA_TARGET"
-    },
-    {
-      "host": "app.openwork.software",
-      "kind": "fetched",
-      "components": ["server"],
-      "purpose": "Legacy hosted OpenWork Cloud web origin retained for older desktop configurations.",
-      "requirement": "optional",
-      "blockedEffect": "Older hosted configurations that still derive Den MCP calls from the legacy web origin cannot reconcile OpenWork Connect or native MCP Apps.",
-      "override": "desktop base URL (self-hosted Den replaces this host)"
     },
     {
       "host": "app.openworklabs.com",
@@ -172,15 +154,6 @@
       "override": null
     },
     {
-      "host": "inference.openworklabs.com",
-      "kind": "fetched",
-      "components": ["server"],
-      "purpose": "Hosted gateway for desktop Auto free inference, including anonymous and signed-in member free-access sessions, status, model catalog, and chat requests.",
-      "requirement": "optional",
-      "blockedEffect": "Desktop Auto free inference is unavailable; separately configured BYOK and local providers remain usable.",
-      "override": "OPENWORK_FREE_INFERENCE_ORIGIN; OPENWORK_DISABLE_FREE_INFERENCE disables the free route"
-    },
-    {
       "host": "linear.app",
       "kind": "link-only",
       "components": ["renderer"],
@@ -226,15 +199,6 @@
       "override": "MCP server URL setting"
     },
     {
-      "host": "mcp.sentry.dev",
-      "kind": "fetched",
-      "components": ["renderer", "server"],
-      "purpose": "Sentry MCP Quick Connect preset.",
-      "requirement": "opt-in",
-      "blockedEffect": "The Sentry MCP connection cannot connect when enabled.",
-      "override": "MCP server URL setting"
-    },
-    {
       "host": "mcp.slack.com",
       "kind": "fetched",
       "components": ["renderer", "server"],
@@ -251,15 +215,6 @@
       "requirement": "opt-in",
       "blockedEffect": "The Stripe MCP connection cannot connect when enabled.",
       "override": "MCP server URL setting"
-    },
-    {
-      "host": "models.openworklabs.com",
-      "kind": "fetched",
-      "components": ["server"],
-      "purpose": "First-party OpenCode model catalog mirror passed to managed OpenCode as OPENCODE_MODELS_URL.",
-      "requirement": "required-in-practice",
-      "blockedEffect": "The model catalog is unavailable or degraded; model selection may be stale or incomplete.",
-      "override": "OPENCODE_MODELS_URL"
     },
     {
       "host": "release-assets.githubusercontent.com",
