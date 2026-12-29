@@ -43,7 +43,7 @@ run(nodeCmd, [resolve(__dirname, "prepare-dictation-helper.mjs"), "--outdir", el
 run(pnpmCmd, ["--filter", "@openwork/remote-sessions", "build"], repoRoot);
 run(pnpmCmd, ["--filter", "@openwork/computer-use", "build"], repoRoot);
 // Remote computers for computer use load these lazily from their builds.
-run(pnpmCmd, ["--filter", "@openwork/sandbox", "--filter", "@openwork/sandbox-freestyle", "--filter", "@openwork/sandbox-daytona", "--filter", "@openwork/sandbox-microsandbox", "build"], repoRoot);
+run(pnpmCmd, ["--filter", "@openwork/sandbox", "--filter", "@openwork/sandbox-microsandbox", "build"], repoRoot);
 // The staged @openwork/types serves every export from this build.
 run(pnpmCmd, ["--filter", "@openwork/types", "build"], repoRoot);
 // Compile the server and its workspace dependencies (including @openwork/computers)
