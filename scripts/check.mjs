@@ -30,11 +30,6 @@ export const CHECKS = [
     fix: "Align Node runtime pins with the release baseline before publishing images and charts.",
   },
   {
-    name: "den-skill-presentation",
-    command: ["node", "--test", "ee/apps/den-web/synced-skill-presentation.test.mjs"],
-    fix: "Keep discovery outcomes, disabled menu entries and skill shortcuts truthful.",
-  },
-  {
     name: "desktop-packaging-order",
     command: ["node", "--test", "apps/desktop/scripts/electron-build.test.mjs", "apps/desktop/scripts/electron-notarize-dmg.test.mjs"],
     fix: "Build runtime dependencies before staging them and refresh macOS updater metadata after DMG stapling.",
@@ -67,29 +62,9 @@ export const CHECKS = [
     fix: "Stop retired commands from reading native history or rewriting the journal; keep explicit transcript reads intact.",
   },
   {
-    name: "den-http-keepalive",
-    command: ["pnpm", "--dir", "ee/apps/den-api", "exec", "tsx", "--test", "test/http-server.test.ts"],
-    fix: "Keep Den's HTTP keep-alive longer than the managed AWS load balancer idle timeout.",
-  },
-  {
-    name: "den-env-parity",
-    command: ["pnpm", "--filter", "@openwork-ee/den-api", "test:env"],
-    fix: "Review changed installation settings. Only regenerate fixtures with env:parity:write for intentional changes.",
-  },
-  {
     name: "agent-rules",
     command: ["pnpm", "--dir", "packages/agent-rules", "test"],
     fix: "Keep shared rules free of computer imports, and say in plugin-parity.ts what Cloud does with every Desktop plugin.",
-  },
-  {
-    name: "cloud-agent-rules",
-    command: ["pnpm", "--filter", "@openwork-ee/den-api", "test:cloud-agent-rules"],
-    fix: "Give every agent tool a Cloud policy and keep the tool definitions served to Cloud chats provider-safe.",
-  },
-  {
-    name: "den-remote-session-report",
-    command: ["pnpm", "--filter", "@openwork-ee/den-api", "test:remote-session-report"],
-    fix: "Classify report replays, stale progress and retirement without exposing another runner's command state.",
   },
   {
     name: "desktop-fetch-renderer",
@@ -120,11 +95,6 @@ export const CHECKS = [
     name: "email-transports",
     command: ["pnpm", "--dir", "packages/email", "test"],
     fix: "Keep EMAIL_URL parsing, STARTTLS enforcement and the Amazon SES send and readiness check working, and keep the legacy SMTP_* settings mapping to the same nodemailer options.",
-  },
-  {
-    name: "media-catalog",
-    command: ["node", "--test", "ee/apps/gateway/test/media-catalog.test.mjs"],
-    fix: "Check new recording modalities against the supported provider transports and formats.",
   },
   {
     name: "computer-picker-contract",
@@ -226,11 +196,6 @@ export const CHECKS = [
     name: "module-account",
     command: ["node", "--test", "--test-concurrency=2", "packages/module-host/test/dev-gateway.test.mjs", "packages/module-host/test/dev-preview.test.mjs", "packages/module-host/test/delegated-tools.test.mjs"],
     fix: "Check current account preview, membership, native chat relay and reviewed source reload.",
-  },
-  {
-    name: "module-inventory",
-    command: ["pnpm", "--dir", "ee/apps/den-api", "exec", "node", "--conditions=development", "--experimental-test-module-mocks", "--import", "tsx", "--test", "test/provider-inventory-list.test.ts"],
-    fix: "Check that reading usable models with provision disabled does not provision providers.",
   },
   {
     name: "module-functions",

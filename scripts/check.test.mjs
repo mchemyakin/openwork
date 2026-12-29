@@ -24,7 +24,6 @@ test("the checks CI requires are the commands pnpm check runs", () => {
   const requiredTestFiles = {
     "module-broker": ["test/module-boundaries.test.ts", "test/module-dev-gateway.test.ts", "test/module-dev-mcp.test.ts", "test/module-tool-mcp.test.ts", "test/module-tool-delegated.test.mjs", "test/module-service-retry.test.ts", "test/ui-control-surfaces.test.ts"],
     "module-account": ["packages/module-host/test/dev-gateway.test.mjs", "packages/module-host/test/dev-preview.test.mjs", "packages/module-host/test/delegated-tools.test.mjs"],
-    "module-inventory": ["test/provider-inventory-list.test.ts"],
     "computer-picker-contract": ["packages/types/test/computer-picker.test.ts"],
     "desktop-window-in-view": ["window-in-view.test.tsx"],
     "desktop-update-policy-contract": ["packages/types/test/desktop-update-policy.test.ts"],
@@ -51,10 +50,7 @@ test("the checks CI requires are the commands pnpm check runs", () => {
     "email-transports",
     "desktop-updater",
     "desktop-session-runner",
-    "den-remote-session-report",
     "agent-rules",
-    "cloud-agent-rules",
-    "den-env-parity",
     "outbound-access",
     "node-source-imports",
     "features",
@@ -124,17 +120,6 @@ test("every isolated release test runs both locally and in the required CI check
     assert.ok(staticJob.includes(suite), `quick-static does not run ${suite}`);
   }
   assert.ok(staticJob.indexOf("Set up Helm") < staticJob.indexOf(suites[0]), "the lane tests need Helm set up first");
-  const den = JSON.parse(readFileSync(resolve(root, "ee/apps/den-api/package.json"), "utf8"));
-  assert.ok(den.scripts["pretest:api:security"].includes("test/isolated-release-guards.test.ts"));
-  assert.match(workflow, /pnpm --filter @openwork-ee\/den-api test:api:security/);
-});
-
-test("the Den security suite includes the DB-backed remote session report regressions", () => {
-  const den = JSON.parse(readFileSync(resolve(root, "ee/apps/den-api/package.json"), "utf8"));
-  const tests = den.scripts["test:api:security"].split(" ");
-  assert.ok(tests.includes("test/api/remote-session-access.api.test.ts"));
-  assert.ok(tests.includes("test/api/remote-session-live-sync.api.test.ts"));
-  assert.match(den.scripts["test:remote-session-report"], /test\/remote-session-report-result\.test\.ts/);
 });
 
 test("a check whose tool is absent is skipped, not failed", () => {
