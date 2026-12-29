@@ -59,6 +59,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build desktop (engine sidecars, native helpers, app bundle)
+        env:
+          # The renderer's vite build needs >2GB JS heap; GitHub-hosted macOS
+          # arm64 runners cap Node's default heap near 2GB and die with
+          # "Ineffective mark-compacts near heap limit" (upstream builds on
+          # 12vcpu blacksmith runners instead). 4096 covers the build's real
+          # need (Windows runners finish within their default) and fits the
+          # runner's RAM.
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm --filter @openwork/desktop build:electron
 
       - name: Package installers (unsigned)
