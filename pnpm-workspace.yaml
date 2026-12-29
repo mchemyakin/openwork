@@ -17,8 +17,6 @@ minimumReleaseAgeExclude:
 packages:
   - "apps/*"
   - "packages/*"
-  - "ee/apps/*"
-  - "ee/packages/*"
 
 catalog:
   react: 19.2.8
@@ -129,7 +127,6 @@ overrides:
   "shell-quote@<1.11.0": 1.11.0
   "socket.io-parser@>=4.0.0 <4.2.7": 4.2.7
   "source-map-js@>=1.0.0 <1.2.2": 1.2.2
-  "@daytonaio/sdk@0.214.0>tar": 8.0.4
   "app-builder-lib@26.18.0>tar": 8.0.4
   "node-gyp@12.4.0>tar": 8.0.4
   "tmp@>=0.2.0 <0.2.7": 0.2.7
@@ -161,9 +158,6 @@ allowBuilds:
   # ESLint's resolver ships prebuilt bindings; do not run its fallback installer.
   unrs-resolver: false
 patchedDependencies:
-  '@better-auth/oauth-provider@1.7.7': patches/@better-auth__oauth-provider@1.7.7.patch
-  '@better-auth/sso@1.7.7': patches/@better-auth__sso@1.7.7.patch
-  '@daytonaio/sdk@0.214.0': patches/@daytonaio__sdk@0.214.0.patch
   '@modelcontextprotocol/client@2.3.1': patches/@modelcontextprotocol__client@2.3.1.patch
   '@modelcontextprotocol/sdk': patches/@modelcontextprotocol__sdk.patch
   '@opencode/codemode@2.2.5': patches/@opencode__codemode@2.2.5.patch

@@ -1,1 +1,0 @@
-ALTER TABLE `cloud_coding_push_approval` MODIFY COLUMN `head_sha` varchar(40);

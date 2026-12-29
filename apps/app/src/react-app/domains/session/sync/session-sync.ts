@@ -14,7 +14,7 @@ import { closeSessionBrowserTabs } from "@/app/lib/desktop";
 import { observeFeatureTool } from "@/app/lib/analytics";
 import { trackTaskCompleted, trackTaskFailed } from "@/app/lib/den-telemetry";
 import { noteActivationRunCompleted } from "../../cloud/activation/use-activation";
-import { observeModelsTaskEvent } from "@/app/lib/models-task-analytics";
+import { desktopFetchViaMain } from "@/app/lib/desktop";
 import { createClient, unwrap } from "@/app/lib/opencode";
 import { AUTO_ROUTES_EVENT, createClientV2, isCloudEngineBaseUrl, isOpencodeV2BaseUrl } from "@/app/lib/opencode-v2-adapter";
 import { observeCloudDelegationOutcome, readCloudChildren } from "./cloud-delegation-sync";
@@ -1266,7 +1266,6 @@ function applyJobUpdate(entry: SyncEntry, workspaceId: string, sessionId: string
 }
 
 function applyEvent(entry: SyncEntry, workspaceId: string, event: OpencodeEvent) {
-  observeModelsTaskEvent(workspaceId, event);
   const queryClient = getReactQueryClient();
   const input = entry.input;
 
