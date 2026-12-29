@@ -111,7 +111,7 @@ import {
   syncDesktopCloudResources,
 } from "./desktop-cloud-sync.js";
 import { readInstalledCloudPlugins, removeCloudPlugin } from "./cloud-plugins.js";
-import { AnonymousInferenceService } from "./anonymous-inference.js";
+
 import { resolveWorkspaceOpencodeConnection } from "./opencode-connection.js";
 import { listPortableFiles } from "./portable-files.js";
 import {
@@ -148,18 +148,6 @@ import { registerWorkspaceRoutes } from "./routes/workspaces.js";
 import { registerCloudMcpRoutes } from "./routes/cloud-mcp.js";
 import { UiControlMailbox } from "./ui-control.js";
 import { captureServerException, isExpectedRequestCancellation } from "./telemetry.js";
-import {
-  completeLocalManagedMcpAuthorization,
-  createLocalManagedMcpConnection,
-  deleteLocalManagedMcp,
-  disconnectLocalManagedMcp,
-  getLocalManagedMcpConnection,
-  handleLocalManagedMcpGateway,
-  listLocalManagedMcpConnectionsSafe,
-  reconcileLocalManagedMcpRuntimeEntries,
-  setLocalManagedMcpEnabled,
-  startLocalManagedMcpAuthorization,
-} from "./local-managed-mcp.js";
 import {
   markOpenworkCloudMcpStale,
   migrateOpenworkCloudMcpRuntimeConfig,
@@ -810,13 +798,6 @@ export async function startServer(
   envServicesByConfig.set(config, env);
   const logger = createServerLogger(config);
   watchDiskSpace(runtimeStorageDir(config));
-  try {
-    await reconcileLocalManagedMcpRuntimeEntries(config);
-  } catch (error) {
-    logger.log("warn", "Failed to reconcile OpenWork-managed MCP connections during startup.", {
-      error: error instanceof Error ? error.message : "unknown",
-    });
-  }
   const watcherHandle = startReloadWatchers({ config, reloadEvents, logger });
   const refreshWorkspaceReloadBaseline = (workspaceId: string, reasons?: ReloadReason[]) =>
     watcherHandle.refreshWorkspace(workspaceId, reasons);
@@ -873,16 +854,11 @@ export async function startServer(
     },
     logger: toManagedProviderAuthLogger(logger),
   });
-  const anonymousInference = new AnonymousInferenceService(config, logger);
-  anonymousInference.onEngineConfigChanged = () => { if (config.workspaces.length > 0 || enginePoolForConfig(config)) cloudProviderSync.markReloadPending(); };
   managedDesktopPolicy(config).onV2OnlyChange = (enabled) => {
     void engineV2Preview.setV2Only(enabled).catch(() => undefined);
   };
   managedDesktopPolicy(config).onIdentityDelivered = () => { computerSharing(config).refreshIdentity(); };
   managedDesktopPolicy(config).onChange = () => {
-    void anonymousInference.initialize(config.port).then((changed) => {
-      if (changed && config.workspaces.length > 0) cloudProviderSync.markReloadPending();
-    }).catch(() => undefined);
     if (config.workspaces.length > 0 || enginePoolForConfig(config)) cloudProviderSync.markReloadPending();
   };
   const stopCloudComputer = await startCloudComputerBridge(config);
@@ -897,7 +873,6 @@ export async function startServer(
     cloudProviderSync,
     engineV2Preview,
     () => managedEngineReady,
-    anonymousInference,
     fileSendApprovals,
   );
 
@@ -968,7 +943,6 @@ export async function startServer(
           const requestBody = await validateEngineRequestBody(request);
           await assertSandboxSendReady(config, request.method, mount.restPath);
           await managedDesktopPolicy(config).assertRequest(request, mount.restPath, true);
-          await anonymousInference.assertTaskAccess(request, mount.restPath);
           const workspace = await resolveWorkspaceWithoutBootstrap(config, mount.workspaceId);
           const ownership = assertWorkspaceOwnsProxiedSessionRead(config, workspace, request.method, mount.restPath, false,
             request.method === "GET" || request.method === "HEAD" ? request.signal : undefined);
@@ -1019,7 +993,6 @@ export async function startServer(
             await engineV2Preview.assertProjectConfigReady();
           }
           await managedDesktopPolicy(config).assertRequest(request, mount.restPath, true);
-          await anonymousInference.assertTaskAccess(request, mount.restPath);
           if (!currentTaskAccess) {
             if (request.method === "GET" || request.method === "HEAD") await engineV2Preview.ensureReadIsolation();
             else await engineV2Preview.ensureProjectIsolation();
@@ -1129,7 +1102,6 @@ export async function startServer(
           const requestBody = await validateEngineRequestBody(request);
           await assertSandboxSendReady(config, request.method, url.pathname);
           await managedDesktopPolicy(config).assertRequest(request, url.pathname, true);
-          await anonymousInference.assertTaskAccess(request, url.pathname);
           proxyService = "opencode";
           const workspace = config.workspaces[0];
           const ownership = workspace
@@ -1231,7 +1203,6 @@ export async function startServer(
   } catch (error) {
     await taskRecovery?.stop().catch(() => undefined);
     captureServerException(error, { method: "START", route: "startServer" });
-    anonymousInference.stop();
     cloudProviderSync.stop();
     await engineV2Preview.stop().catch(() => undefined);
     await stopCloudComputer();
@@ -1245,19 +1216,6 @@ export async function startServer(
 
   if (config.port !== server.port) {
     config.port = server.port;
-    try {
-      await reconcileLocalManagedMcpRuntimeEntries(config);
-    } catch (error) {
-      logger.log("warn", "Failed to update OpenWork-managed MCP loopback routes after binding the server port.", {
-        error: error instanceof Error ? error.message : "unknown",
-      });
-    }
-  }
-  try {
-    if (await anonymousInference.initialize(server.port)) await writeOpenworkRuntimeConfigFile(config);
-  } catch {
-    anonymousInference.stop();
-    logger.log("warn", "Desktop free access could not be initialized.");
   }
   engineV2Preview.start();
   const sandboxWorkspace = findManagedEngineWorkspace(config.workspaces);
@@ -1331,7 +1289,6 @@ export async function startServer(
       let recoveryError: unknown;
       try { await taskRecovery?.stop(); } catch (error) { recoveryError = error; }
       managedDesktopPolicy(config).onChange = undefined;
-      anonymousInference.stop();
       cloudProviderSync.stop();
       await engineV2Preview.stop().catch(() => undefined);
       engineInstanceReaper.close();
@@ -2872,25 +2829,10 @@ function createRoutes(
   cloudProviderSync: CloudProviderSync,
   engineV2Preview: EngineV2Preview,
   isReady: () => boolean,
-  anonymousInference: AnonymousInferenceService,
   fileSendApprovals: FileSendApprovals,
 ): Route[] {
   const routes: Route[] = [];
   const claudeCodeLogin = createClaudeCodeLogin({ env: inheritedEngineEnv(undefined) });
-  addRoute(routes, "GET", "/anonymous-inference/status", "client", async () =>
-    jsonResponse(await anonymousInference.status()));
-  for (const action of ["preflight", "refresh"]) {
-    addRoute(routes, "POST", `/anonymous-inference/${action}`, "client", async (ctx) => {
-      requireClientScope(ctx, "collaborator");
-      return jsonResponse(await anonymousInference.preflight());
-    });
-  }
-  addRoute(routes, "GET", "/anonymous-inference/v1/models", "none", (ctx) =>
-    anonymousInference.handle(ctx.request, "models"));
-  addRoute(routes, "POST", "/anonymous-inference/v1/chat/completions", "none", (ctx) =>
-    anonymousInference.handle(ctx.request, "chat/completions"));
-  addRoute(routes, "POST", "/anonymous-inference/v1/responses", "none", (ctx) =>
-    anonymousInference.handle(ctx.request, "responses"));
   const applyManagedProviderReload = async (workspace: WorkspaceInfo): Promise<"reloaded" | "deferred"> => {
     const reloadDeferred = await shouldDeferInPlaceEngineReload(config, workspace, engineHasActiveSessions);
     if (reloadDeferred) {
@@ -2950,31 +2892,6 @@ function createRoutes(
     privateProviderResponse(await speech.transcribe(ctx.params.name, ctx.request)));
   addRoute(routes, "POST", "/modules/speech/:name/correction/:corrector", "host-token", async ctx =>
     privateProviderResponse(await speech.transcribe(ctx.params.name, ctx.request, ctx.params.corrector)));
-  addRoute(routes, "GET", "/anonymous-inference/preferences", "host-token", async () =>
-    privateProviderResponse(await anonymousInference.preferences()));
-  addRoute(routes, "PUT", "/anonymous-inference/preferences", "host-token", async (ctx) => {
-    ensureWritable(config);
-    const body = await readJsonBody(ctx.request);
-    if (typeof body.enabled !== "boolean" || Object.keys(body).some((key) => key !== "enabled")) {
-      throw new ApiError(400, "invalid_payload", "Only enabled is accepted.");
-    }
-    const preferences = await anonymousInference.setEnabled(body.enabled);
-    try {
-      const refresh = await applyManagedProviderReload(resolveEngineRuntimeWorkspace(config));
-      return privateProviderResponse({ ...preferences, refresh });
-    } catch {
-      cloudProviderSync.markReloadPending();
-      logger.log("warn", "OpenWork Free preference saved; engine reload deferred.");
-      return privateProviderResponse({ ...preferences, refresh: "deferred" });
-    }
-  });
-  addRoute(routes, "PUT", "/anonymous-inference/analytics", "host-token", async (ctx) => {
-    const body = await readJsonBody(ctx.request);
-    if (typeof body.enabled !== "boolean" || Object.keys(body).some((key) => key !== "enabled")) {
-      throw new ApiError(400, "invalid_payload", "Only enabled is accepted.");
-    }
-    return privateProviderResponse(await anonymousInference.setAnalyticsEnabled(body.enabled));
-  });
   const nativeEngineForWorkspace = createNativeCloudMcpResolver(engineV2Preview);
   registerCoreRoutes({
     nativeEngineForWorkspace,
@@ -3624,7 +3541,6 @@ function createRoutes(
     ensureWritable(config);
     const session = parseCloudProviderDenSession(await readJsonBody(ctx.request));
     if (!session) throw new ApiError(400, "invalid_payload", "baseUrl, token, and orgId are required");
-    anonymousInference.setMemberSession(session);
     const suspended = cloudProviderSync.suspendForSession(session);
     try {
       await managedDesktopPolicy(config).setSession(session);
@@ -3638,7 +3554,6 @@ function createRoutes(
     ensureWritable(config);
     const session = parseCloudProviderDenSession(await readJsonBody(ctx.request));
     if (!session) throw new ApiError(400, "invalid_payload", "baseUrl, token, and orgId are required");
-    anonymousInference.setMemberSession(session);
     const suspended = cloudProviderSync.suspendForSession(session);
     try {
       await managedDesktopPolicy(config).setSession(session);
@@ -3651,7 +3566,6 @@ function createRoutes(
 
   addRoute(routes, "DELETE", "/den-session", "host-token", async () => {
     ensureWritable(config);
-    anonymousInference.setMemberSession(null);
     const clearing = cloudProviderSync.clearSession();
     try {
       await managedDesktopPolicy(config).clearSession();
@@ -3659,7 +3573,6 @@ function createRoutes(
       await clearing;
     }
     await engineV2Preview.setV2Only(false);
-    await anonymousInference.initialize(config.port);
     return new Response(null, { status: 204 });
   });
 
@@ -4407,12 +4320,9 @@ function createRoutes(
   addRoute(routes, "GET", "/workspace/:id/mcp", "client", async (ctx) => {
     const workspace = await resolveWorkspace(config, ctx.params.id);
     const items = await listMcp(config, workspace.id, workspace.path);
-    const managedState = await listLocalManagedMcpConnectionsSafe(config, workspace.id);
-    const managed = new Map(managedState.connections.map((connection) => [connection.name, connection]));
     return jsonResponse({
-      items: items.map((item) => ({ ...item, managedOAuth: managed.get(item.name) ?? null })),
+      items,
       engineSync: engineMcpSyncStateInState(config, engineMcpServerState, workspace),
-      managedOAuthState: { available: managedState.available, recovery: managedState.recovery },
     });
   });
 
@@ -4578,115 +4488,6 @@ function createRoutes(
     return jsonResponse({ released: typeof body.launchId === "string" && releaseMcpAppLaunch(config, workspace.id, body.launchId) });
   });
 
-  addRoute(routes, "POST", "/workspace/:id/mcp/managed", "client", async (ctx) => {
-    ensureWritable(config);
-    requireClientScope(ctx, "collaborator");
-    const workspace = await resolveWorkspace(config, ctx.params.id);
-    const body = await readJsonBody(ctx.request);
-    const name = String(body.name ?? "").trim();
-    validateUserMcpName(name);
-    await managedDesktopPolicy(config).assertAgentPermission("mcp", name);
-    const serverUrl = typeof body.url === "string" ? body.url.trim() : "";
-    const oauth = body.oauth && typeof body.oauth === "object" && !Array.isArray(body.oauth)
-      ? body.oauth as Record<string, unknown>
-      : {};
-    if (!serverUrl) throw new ApiError(400, "invalid_payload", "Managed MCP URL is required");
-    const requestedScopes = Array.isArray(oauth.requestedScopes)
-      ? oauth.requestedScopes.filter((scope): scope is string => typeof scope === "string" && scope.trim().length > 0)
-      : [];
-    if ((await listMcp(config, workspace.id, workspace.path)).some((item) => item.name === name)) {
-      throw new ApiError(409, "mcp_exists", `MCP ${name} already exists in this workspace`);
-    }
-    await requireApproval(ctx, {
-      workspaceId: workspace.id,
-      action: "mcp.add",
-      summary: `Add OpenWork-managed MCP ${name}`,
-      paths: [openworkConfigPath(workspace.path)],
-    });
-    await createLocalManagedMcpConnection(config, {
-      workspaceId: workspace.id,
-      name,
-      serverUrl,
-      oauth: {
-        applicationType: oauth.applicationType === "web" ? "web" : "native",
-        requestedScopes,
-        ...(typeof oauth.authorizationServerIssuer === "string" && oauth.authorizationServerIssuer.trim()
-          ? { authorizationServerIssuer: oauth.authorizationServerIssuer.trim() }
-          : {}),
-        ...(typeof oauth.clientId === "string" && oauth.clientId.trim() ? { clientId: oauth.clientId.trim() } : {}),
-        ...(typeof oauth.clientSecret === "string" && oauth.clientSecret.trim() ? { clientSecret: oauth.clientSecret.trim() } : {}),
-      },
-    });
-    const result = await (async () => {
-      try {
-        return await startLocalManagedMcpAuthorization(config, workspace.id, name);
-      } catch (error) {
-        await deleteLocalManagedMcp(config, workspace.id, name).catch(() => undefined);
-        if (error instanceof ApiError) throw error;
-        const cause = (error instanceof Error ? error.message : String(error)).trim().slice(0, 300);
-        throw new ApiError(
-          502,
-          "managed_mcp_connection_failed",
-          `OpenWork could not start sign-in with this MCP server. Check the server URL, OAuth settings, and network connection, then try again.${cause ? ` (${cause})` : ""}`,
-          cause ? { cause } : undefined,
-        );
-      }
-    })();
-    await syncRuntimeMcpToOpencodeEngine(config, workspace, [name], undefined, engineMcpServerState).catch(() => undefined);
-    await recordAudit(workspace.path, {
-      id: shortId(),
-      workspaceId: workspace.id,
-      actor: ctx.actor ?? { type: "remote" },
-      action: "mcp.add",
-      target: openworkConfigPath(workspace.path),
-      summary: `Added OpenWork-managed MCP ${name}`,
-      timestamp: Date.now(),
-    });
-    emitReloadEvent(ctx.reloadEvents, workspace, "mcp", { type: "mcp", name, action: "added" });
-    return jsonResponse(result, 201);
-  });
-
-  addRoute(routes, "GET", "/workspace/:id/mcp/:name/managed", "client", async (ctx) => {
-    const workspace = await resolveWorkspace(config, ctx.params.id);
-    return jsonResponse(await getLocalManagedMcpConnection(config, workspace.id, ctx.params.name ?? ""));
-  });
-
-  addRoute(routes, "POST", "/workspace/:id/mcp/:name/managed/connect", "client", async (ctx) => {
-    ensureWritable(config);
-    requireClientScope(ctx, "collaborator");
-    const workspace = await resolveWorkspace(config, ctx.params.id);
-    const name = String(ctx.params.name ?? "").trim();
-    validateMcpName(name);
-    const result = await startLocalManagedMcpAuthorization(config, workspace.id, name);
-    await syncRuntimeMcpToOpencodeEngine(config, workspace, [name], undefined, engineMcpServerState).catch(() => undefined);
-    return jsonResponse(result);
-  });
-
-  addRoute(routes, "GET", "/mcp/oauth/callback", "none", async (ctx) => {
-    const state = ctx.url.searchParams.get("state") ?? "";
-    const code = ctx.url.searchParams.get("code") ?? "";
-    if (!state || !code) throw new ApiError(400, "managed_mcp_oauth_callback_invalid", "OAuth callback is missing code or state");
-    const { connection, workspaceId } = await completeLocalManagedMcpAuthorization(config, state, code, ctx.url.searchParams.get("iss") ?? undefined);
-    const workspace = config.workspaces.find((item) => item.id === workspaceId);
-    if (workspace) {
-      await syncRuntimeMcpToOpencodeEngine(config, workspace, [connection.name], undefined, engineMcpServerState).catch(() => undefined);
-    }
-    return new Response(
-      `<!doctype html><meta charset="utf-8"><title>Connected</title><main style="font:16px system-ui;padding:40px;max-width:560px"><h1>Connected</h1><p>${connection.name} is ready in OpenWork. You can close this window.</p><script>setTimeout(()=>window.close(),1200)</script></main>`,
-      { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
-    );
-  });
-
-  const managedGatewayHandler = async (ctx: RequestContext) => handleLocalManagedMcpGateway(
-    config,
-    ctx.request,
-    ctx.params.workspaceId ?? "",
-    ctx.params.name ?? "",
-  );
-  addRoute(routes, "POST", "/mcp/managed/:workspaceId/:name", "none", managedGatewayHandler);
-  addRoute(routes, "GET", "/mcp/managed/:workspaceId/:name", "none", managedGatewayHandler);
-  addRoute(routes, "DELETE", "/mcp/managed/:workspaceId/:name", "none", managedGatewayHandler);
-
   addRoute(routes, "POST", "/workspace/:id/mcp", "client", async (ctx) => {
     ensureWritable(config);
     requireClientScope(ctx, "collaborator");
@@ -4743,15 +4544,7 @@ function createRoutes(
       summary: `Remove MCP ${name}`,
       paths: [openworkConfigPath(workspace.path)],
     });
-    const managedRemoved = name === OPENWORK_CLOUD_MCP_NAME
-      ? false
-      : await deleteLocalManagedMcp(config, workspace.id, name);
-    const cloudRemoval = name === OPENWORK_CLOUD_MCP_NAME
-      ? await removeOpenworkCloudMcpDesiredConfig(config)
-      : null;
-    const removed = cloudRemoval
-      ? cloudRemoval.changed
-      : managedRemoved || await removeMcp(config, workspace.id, name);
+    const removed = await removeMcp(config, workspace.id, name);
     await recordAudit(workspace.path, {
       id: shortId(),
       workspaceId: workspace.id,
@@ -4762,15 +4555,9 @@ function createRoutes(
       timestamp: Date.now(),
     });
     if (removed) {
-      const affectedWorkspaces = cloudRemoval ? config.workspaces : [workspace];
-      const removedNames = cloudRemoval ? cloudRemoval.removedNames : [name];
-      await Promise.all(affectedWorkspaces.map(async (affectedWorkspace) => {
-        for (const removedName of removedNames) {
-          deleteEngineMcpRegistration(config, engineMcpServerState, affectedWorkspace, removedName);
-          await disconnectMcpFromOpencodeEngine(config, affectedWorkspace, removedName).catch(() => undefined);
-          await engineV2Preview.settleWorkspaceMcp(affectedWorkspace.id, affectedWorkspace.path, removedName);
-        }
-      }));
+      deleteEngineMcpRegistration(config, engineMcpServerState, workspace, name);
+      await disconnectMcpFromOpencodeEngine(config, workspace, name).catch(() => undefined);
+      await engineV2Preview.settleWorkspaceMcp(workspace.id, workspace.path, name);
       emitReloadEvent(ctx.reloadEvents, workspace, "mcp", {
         type: "mcp",
         name,
@@ -4799,8 +4586,7 @@ function createRoutes(
       summary,
       paths: [openworkConfigPath(workspace.path)],
     });
-    const managedUpdated = await setLocalManagedMcpEnabled(config, workspace.id, name, enabled);
-    const updated = managedUpdated || await setMcpEnabled(config, workspace.id, name, enabled);
+    const updated = await setMcpEnabled(config, workspace.id, name, enabled);
     if (!updated) {
       throw new ApiError(404, "mcp_not_found", `MCP ${name} not found in workspace config`);
     }
@@ -4836,21 +4622,6 @@ function createRoutes(
     const workspace = await resolveWorkspace(config, ctx.params.id);
     const name = String(ctx.params.name ?? "").trim();
     validateMcpName(name);
-
-    if (await disconnectLocalManagedMcp(config, workspace.id, name)) {
-      await disconnectMcpFromOpencodeEngine(config, workspace, name).catch(() => undefined);
-      await syncRuntimeMcpToOpencodeEngine(config, workspace, [name], undefined, engineMcpServerState).catch(() => undefined);
-      await recordAudit(workspace.path, {
-        id: shortId(),
-        workspaceId: workspace.id,
-        actor: ctx.actor ?? { type: "remote" },
-        action: "mcp.auth.remove",
-        target: openworkConfigPath(workspace.path),
-        summary: `Logged out OpenWork-managed MCP ${name}`,
-        timestamp: Date.now(),
-      });
-      return jsonResponse({ ok: true });
-    }
 
     const authStorePath = join(homedir(), ".config", "opencode", "mcp-auth.json");
     await requireApproval(ctx, {

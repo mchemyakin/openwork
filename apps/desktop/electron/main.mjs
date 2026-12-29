@@ -113,7 +113,7 @@ import {
 } from "./brand-icon-windows.mjs";
 import { createWindowsShortcutScheduler, readWindowsShortcutMarker } from "./windows-shortcut.mjs";
 import { resetMacDockIcon } from "./brand-icon-darwin.mjs";
-import { createDesktopVaultKeyProvider } from "./secure-vault-key.mjs";
+
 import { desktopFreeBootstrapEligible } from "./desktop-free-eligibility.mjs";
 import { createDesktopFreeSigner } from "./desktop-free-signer.mjs";
 import { readComputersMachineKey } from "./desktop-machine-id.mjs";
@@ -1799,13 +1799,6 @@ const runtimeManager = createRuntimeManager({
       releaseSecret: () => loadDesktopFreeReleaseKey(resolveAppVersion(app)),
     }),
   },
-  // When OPENWORK_ENCRYPTION_KEY is set, skip the safeStorage provider so it does not shadow the documented env override used by CI/headless/enterprise.
-  localManagedMcpVaultKey: process.env.OPENWORK_ENCRYPTION_KEY?.trim()
-    ? undefined
-    : createDesktopVaultKeyProvider({
-        filePath: path.join(app.getPath("userData"), "local-managed-mcp-vault-key.bin"),
-        loadSafeStorage: () => require("electron").safeStorage,
-      }),
 });
 const initialRunnerBootstrap = workspaceStore.readDesktopBootstrapConfigSync();
 const legacyRunnerBaseUrls = [

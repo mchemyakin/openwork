@@ -41,10 +41,6 @@ import {
 } from "./connect-state.js";
 import { readJsoncFile } from "./jsonc.js";
 import {
-  inspectLocalManagedMcpVault,
-  type LocalManagedMcpVaultInspection,
-} from "./local-managed-mcp.js";
-import {
   inspectMcpLayersFromRuntimeSnapshot,
   type McpConfigCollision,
   type McpInventoryInspection,
@@ -1173,7 +1169,6 @@ function runtimeHealthCheck(
   workspace: WorkspaceInfo,
   engineConfigured: boolean,
   inspection: RuntimeOpencodeConfigInspection,
-  managedVault: LocalManagedMcpVaultInspection | null,
   durationMs: number,
 ): AgentContextDiagnosticCheck {
   const corrupt = inspection.status === "unreadable"
@@ -1212,9 +1207,6 @@ function runtimeHealthCheck(
       workspaceType: workspace.workspaceType,
       remoteType: null,
       runtimeInspectionStatus: inspection.status,
-      managedMcpVaultStatus: managedVault ? managedVault.status : "not-inspected",
-      managedMcpVaultRecoveredAt: managedVault?.recovery?.at ?? null,
-      managedMcpVaultQuarantinedTo: managedVault?.recovery?.quarantinedTo ?? null,
     },
     durationMs,
   });
@@ -1267,7 +1259,6 @@ export async function runAgentContextDiagnostics(input: {
     input.workspace.id,
     { signal: input.dependencies?.signal },
   );
-  const managedVaultInspection = await inspectLocalManagedMcpVault(input.config);
   const globalRuntimeInspection = await inspectRuntimeOpencodeConfigState(
     input.config,
     ENGINE_GLOBAL_RUNTIME_CONFIG_ID,
@@ -1538,7 +1529,7 @@ export async function runAgentContextDiagnostics(input: {
         organizationConnectionsTruncated: request.organizationConnectionsProbe.truncated,
       },
     }),
-    runtimeHealthCheck(input.workspace, engineConfigured, runtimeInspection, managedVaultInspection, runtimeDuration),
+    runtimeHealthCheck(input.workspace, engineConfigured, runtimeInspection, runtimeDuration),
     diagnosticCheck({
       id: "connect-steering-scope",
       status: !connectSnapshotAvailable || crossWorkspaceSteeringDrift ? "warning" : "passed",

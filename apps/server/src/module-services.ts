@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ApiError } from "./errors.js";
-import { readBoundedBody } from "./free-auto/http.js";
+import { readBoundedBody } from "./http-body.js";
 import { externalFetch, loopbackFetch } from "./server-fetch.js";
 import { scopeSchema, type CorrectionScope } from "./module-speech.js";
 

@@ -37,7 +37,7 @@ import {
 import { diagnoseMcpToolDenies, listMcpFromRuntimeSnapshot } from "./mcp.js";
 import { isOrganizationMcpName } from "./organization-mcp-names.js";
 import { readEffectiveRuntimeOpencodeConfig, readRuntimeOpencodeConfig, runtimeMcpMap, readRuntimeMcpConfigRevisions } from "./runtime-opencode-config-store.js";
-import { localManagedMcpAppIdentity } from "./local-managed-mcp.js";
+
 import { isActivatedEnterpriseDenOrigin } from "./enterprise-den-origin.js";
 import { externalFetch } from "./server-fetch.js";
 
@@ -145,12 +145,11 @@ function staleLaunch(): McpAppHostError {
 }
 
 async function launchFingerprint(input: { serverConfig: ServerConfig; workspaceId: string }, serverName: string, { config, desktopLoopback }: AppEndpoint): Promise<string> {
-  const managed = await localManagedMcpAppIdentity(input.serverConfig, input.workspaceId, serverName, config.url);
   const runtimeRevisions = readRuntimeMcpConfigRevisions(input.serverConfig, input.workspaceId,
     serverName.startsWith(CONNECT_MCP_APP_HOST_NAME_PREFIX) ? "openwork-cloud" : serverName);
   const privateRevision = serverName.startsWith(CONNECT_MCP_APP_HOST_NAME_PREFIX)
     ? await readOpenWorkConnectMcpAppHostAuthorizationRevision(input.serverConfig, input.workspaceId) : null;
-  return createHash("sha256").update(JSON.stringify({ config, desktopLoopback: Boolean(desktopLoopback), managed, runtimeRevisions, privateRevision })).digest("hex");
+  return createHash("sha256").update(JSON.stringify({ config, desktopLoopback: Boolean(desktopLoopback), runtimeRevisions, privateRevision })).digest("hex");
 }
 
 const BUILT_APP_REVISION_URI = /^ui:\/\/openwork\/apps\/(cob_[0-7][0-9a-hjkmnp-tv-z]{25})\/revisions\/cov_[0-7][0-9a-hjkmnp-tv-z]{25}\/index\.html$/u;

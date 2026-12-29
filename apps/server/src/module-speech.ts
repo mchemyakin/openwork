@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApiError } from "./errors.js";
-import { readBoundedBody } from "./free-auto/http.js";
+import { readBoundedBody } from "./http-body.js";
 import { externalFetch, loopbackFetch } from "./server-fetch.js";
 import { randomUUID } from "node:crypto";
 

@@ -1,5 +1,5 @@
 import { ApiError } from "./errors.js";
-import { readBoundedBody } from "./free-auto/http.js";
+import { readBoundedBody } from "./http-body.js";
 
 export function deniedAttachment() {
   return new ApiError(403, "attachments_denied", "Your organization does not allow attachments here.");
