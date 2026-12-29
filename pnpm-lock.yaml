@@ -182,6 +182,9 @@ importers:
       '@openwork/computers':
         specifier: workspace:*
         version: link:../../packages/computers
+      '@openwork/features':
+        specifier: workspace:*
+        version: link:../../packages/features
       '@openwork/install-config':
         specifier: workspace:*
         version: link:../../packages/install-config

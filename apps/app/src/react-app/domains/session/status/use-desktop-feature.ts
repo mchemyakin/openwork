@@ -1,18 +1,16 @@
 import { useMemo } from "react"
-import { useDenAuth } from "@/react-app/domains/cloud/den-auth-provider"
+import type { DenClient } from "@/app/lib/den"
 import { useOrgFeatureState } from "@/react-app/domains/cloud/use-org-feature"
-import { useAutomationsDenContext } from "@/react-app/domains/automations/use-automations"
-import { useDeploymentFeatures } from "@/react-app/domains/session/status/use-deployment-feature"
 
-export function useCloudChatAccess(scope: string | null) {
-  const context = useAutomationsDenContext()
-  const identity = useDenAuth().verifiedIdentity
-  const active = !!scope && context.ready && identity?.organizationId === context.organizationId
-  const flag = useOrgFeatureState("cloudChats", { active, memberScope: scope ?? undefined })
-  const enabled = active && flag.resolved && flag.enabled
-  const checking = active && flag.isLoading
-  const { client, organizationId, ready, queryRoot } = context
-  return useMemo(() => ({ client, organizationId, ready, queryRoot, enabled, checking }), [client, organizationId, ready, queryRoot, enabled, checking])
+export function useCloudChatAccess(_scope: string | null) {
+  return useMemo(() => ({
+    client: null as DenClient | null,
+    organizationId: null as string | null,
+    ready: true,
+    queryRoot: null,
+    enabled: false,
+    checking: false,
+  }), [])
 }
 
 type DesktopFeatureKey = "browserAddressSearch" | "chatAndProjects" | "onboardingImprovement" | "providerAudience" | "compactChatActivity" | "inlineQuestionFlow" | "remoteSessionLiveSync" | "parentSideChats" | "conversationMentions" | "dictationPushToTalk" | "assistantProseClipboard" | "composerPasteLinks" | "browserMemorySaver" | "idleBrowserThrottling" | "browserPhonePasskeys" | "officeVisualReview" | "preloadRecentChats" | "computers" | "taskOutcomeFeedback"
@@ -22,11 +20,5 @@ export function useDesktopFeature(key: DesktopFeatureKey): boolean {
 }
 
 export function useResolvedDesktopFeature(key: DesktopFeatureKey): boolean | undefined {
-  const denAuth = useDenAuth()
-  const context = useAutomationsDenContext()
-  const organization = useOrgFeatureState(key)
-  const deployment = useDeploymentFeatures((features) => features[key] === true, !context.ready && denAuth.status === "signed_out")
-  if (context.ready) return organization.data ?? (organization.isError ? false : undefined)
-  if (denAuth.status !== "signed_out") return undefined
-  return deployment.isError ? false : deployment.data
+  return useOrgFeatureState(key).data
 }

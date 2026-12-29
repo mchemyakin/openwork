@@ -2,23 +2,17 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { NavigateFunction } from "react-router";
 
-import { buildDenAuthUrl, readDenBootstrapConfig, readDenSettings } from "@/app/lib/den";
-import { markDesktopSignInInitiated } from "@/app/lib/den-sign-in-intent";
+import { readDenSettings } from "@/app/lib/den";
 import {
-  beginSignInReturn,
   claimSignInReturnRoute,
-  clearSignInReturnTarget,
   currentAppRoutePath,
   parseSignInReturnTarget,
   readSignInReturnRaw,
-  readSignInReturnTarget,
-  recordSignInReturnTarget,
   subscribeSignInReturn,
   type BeginSignInResult,
   type SignInReturnTarget,
 } from "@/app/lib/den-sign-in-return";
 import { toast } from "@/components/ui/sonner";
-import { usePlatform } from "@/react-app/kernel/platform";
 
 export type CloudSignInRequest = {
   pendingTurn?: boolean;
@@ -28,39 +22,18 @@ export type CloudSignInRequest = {
   sessionId?: string | null;
 };
 
-function defaultAuthUrl() {
-  return buildDenAuthUrl(readDenBootstrapConfig().baseUrl, "sign-up");
-}
-
+/**
+ * Local-only build: there is no cloud sign-in. The callback keeps its shape
+ * so consumers compile, but it never opens a sign-in page.
+ */
 export function useCloudSignIn() {
-  const platform = usePlatform();
-  return useCallback((request: CloudSignInRequest = {}): BeginSignInResult => {
-    const url = request.url ?? defaultAuthUrl();
-    return beginSignInReturn(
-      { path: currentAppRoutePath(), workspaceId: request.workspaceId, sessionId: request.sessionId, pendingTurn: request.pendingTurn, authUrl: url },
-      {
-        openLink: (link) => platform.openLink(link),
-        markDesktopSignInInitiated: () => markDesktopSignInInitiated(),
-        fallback: request.fallback ?? (() => {
-          markDesktopSignInInitiated();
-          platform.openLink(url);
-        }),
-      },
-    );
-  }, [platform]);
+  return useCallback((_request: CloudSignInRequest = {}): BeginSignInResult => {
+    return "fallback";
+  }, []);
 }
 
 export function useRecordSignInReturnForPaste() {
-  return useCallback((): (() => void) | undefined => {
-    const waiting = readSignInReturnTarget();
-    if (waiting && waiting.signedInAt === null) return undefined;
-    const recorded = recordSignInReturnTarget({ path: currentAppRoutePath() });
-    if (!recorded) return undefined;
-    return () => {
-      const current = readSignInReturnTarget();
-      if (current?.startedAt === recorded.startedAt && current.signedInAt === null) clearSignInReturnTarget();
-    };
-  }, []);
+  return useCallback((): (() => void) | undefined => undefined, []);
 }
 
 export function useSignInReturnTarget(): SignInReturnTarget | null {

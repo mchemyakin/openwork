@@ -7,16 +7,11 @@ import { Toaster } from "@/components/ui/sonner";
 import { isWebDeployment } from "@/app/lib/openwork-deployment";
 import { hydrateOpenworkServerSettingsFromEnv } from "@/app/lib/openwork-server";
 import { isDesktopRuntime } from "@/app/utils";
-import { ConnectLinkProvider } from "@/react-app/domains/cloud/connect-link-provider";
-import { useOrgFeature } from "@/react-app/domains/cloud/use-org-feature";
-import { DenAuthProvider } from "@/react-app/domains/cloud/den-auth-provider";
-import { CloudEngineRegistration } from "@/react-app/kernel/cloud-engine-registration";
-import { AutoRejectedTurnRecoveryBridge } from "@/react-app/domains/cloud/auto-access-ui";
-import { FreeAutoAnalyticsBridge } from "@/react-app/domains/cloud/free-auto-analytics-bridge";
 import { AutomationRunnerBridge } from "@/react-app/domains/automations/automation-runner-bridge";
 import { GlobalQueueDrainerBridge } from "@/react-app/domains/session/sync/global-queue-drainer-bridge";
 import { BrandThemeProvider } from "@/react-app/domains/cloud/brand-theme";
 import { DesktopConfigProvider } from "@/react-app/domains/cloud/desktop-config-provider";
+import { DenAuthProvider } from "@/react-app/domains/cloud/den-auth-provider";
 import { RestrictionNoticeProvider } from "@/react-app/domains/cloud/restriction-notice-provider";
 import { LocalProvider } from "@/react-app/kernel/local-provider";
 import { KeepAwakeBridge } from "@/react-app/domains/session/status/keep-awake-bridge";
@@ -29,7 +24,6 @@ import { BootStateProvider } from "./boot-state";
 import { DesktopRuntimeBoot } from "./desktop-runtime-boot";
 import { startDebugLogger, stopDebugLogger } from "./debug-logger";
 import { installHostedWebRuntimeSource } from "./hosted-web-runtime-source";
-import { CloudRuntimeEndedNotice } from "./cloud-runtime-ended-notice";
 import { resolveOpenworkConnection } from "./openwork-connection";
 import { ReloadCoordinatorProvider } from "./reload-coordinator";
 import { LinkOpenDialog } from "./link-open-dialog";
@@ -67,7 +61,7 @@ type AppProvidersProps = {
 };
 
 function RunnerBridge() {
-  const computersEnabled = useOrgFeature("computers", { desktopOnly: true });
+  const computersEnabled = useDesktopFeature("computers");
   return <AutomationRunnerBridge computersEnabled={computersEnabled} />;
 }
 
@@ -81,8 +75,6 @@ function OfficeVisualReviewProvider({ children }: AppProvidersProps) {
     </OfficeVisualReviewEnabled.Provider>
   );
 }
-
-export type AppRuntime = "workspace" | "durable";
 
 function MemberAppProviders({ children }: AppProvidersProps) {
   return (
@@ -117,8 +109,6 @@ function WorkspaceBridges({ children }: AppProvidersProps) {
     <>
       <RunnerBridge />
       <GlobalQueueDrainerBridge />
-      <AutoRejectedTurnRecoveryBridge />
-      <FreeAutoAnalyticsBridge />
       <KeepAwakeBridge />
       <ReloadCoordinatorProvider><OfficeVisualReviewProvider>{children}</OfficeVisualReviewProvider></ReloadCoordinatorProvider>
       <LinkOpenDialog />
@@ -126,21 +116,25 @@ function WorkspaceBridges({ children }: AppProvidersProps) {
   );
 }
 
-export function AppProviders({ children, runtime }: AppProvidersProps & { runtime: AppRuntime }) {
-  const workspace = runtime === "workspace";
-  const app = <MemberAppProviders>{workspace ? <WorkspaceBridges>{children}</WorkspaceBridges> : children}</MemberAppProviders>;
-  const configured = <DesktopConfigProvider>{workspace ? (
-    <BrandThemeProvider><RestrictionNoticeProvider>{app}</RestrictionNoticeProvider></BrandThemeProvider>
-  ) : app}</DesktopConfigProvider>;
-  const member = <DenAuthProvider>
-    <CloudEngineRegistration />
-    <CloudRuntimeEndedNotice />
-    {workspace ? <>
-      <DesktopRuntimeBoot />
-      <ConnectLinkProvider>{configured}</ConnectLinkProvider>
-    </> : configured}
-  </DenAuthProvider>;
-  return <BootStateProvider>{workspace ? <WorkspaceAppProviders>{member}</WorkspaceAppProviders> : member}</BootStateProvider>;
+export function AppProviders({ children }: AppProvidersProps) {
+  return (
+    <BootStateProvider>
+      <WorkspaceAppProviders>
+        <DesktopRuntimeBoot />
+        <DenAuthProvider>
+          <DesktopConfigProvider>
+            <BrandThemeProvider>
+              <RestrictionNoticeProvider>
+                <MemberAppProviders>
+                  <WorkspaceBridges>{children}</WorkspaceBridges>
+                </MemberAppProviders>
+              </RestrictionNoticeProvider>
+            </BrandThemeProvider>
+          </DesktopConfigProvider>
+        </DenAuthProvider>
+      </WorkspaceAppProviders>
+    </BootStateProvider>
+  );
 }
 
 function WorkspaceAppProviders({ children }: AppProvidersProps) {

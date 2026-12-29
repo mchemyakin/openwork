@@ -2,7 +2,6 @@
 import {
   buildDenAuthUrl,
   getDenInferenceUrl,
-  isSelfHostedControlPlane,
   HOSTED_DEFAULT_DEN_BASE_URL,
   readDenBootstrapConfig,
   readDenSettings,
@@ -18,11 +17,12 @@ export const OPENWORK_MODELS_STARTUP_PROMO_SHOWN_KEY = "openwork.openworkModelsP
 export const openWorkModelsPromoChangedEvent = "openwork-openwork-models-promo-changed";
 export const OPENWORK_MODELS_PROMO_REPEAT_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * Local-only build: the "OpenWork Models" cloud promo is never shown; models
+ * are configured locally through the user's own providers.
+ */
 export function areOpenWorkModelsPromosDisabled() {
-  if (/^(1|true|yes|on)$/i.test(String(import.meta.env.VITE_DISABLE_OPENWORK_MODELS ?? "").trim())) {
-    return true;
-  }
-  return isSelfHostedControlPlane();
+  return true;
 }
 
 export function isOpenWorkModelsPromoEligibleForDenBaseUrl(baseUrl: string) {
