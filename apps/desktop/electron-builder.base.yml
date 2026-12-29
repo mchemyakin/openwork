@@ -29,8 +29,6 @@ extraResources:
     filter:
       - alpine.oci.tar
       - manifest.json
-  - from: .electron-runtime/openwork-sentry.json
-    to: openwork-sentry.json
   - from: ../app/dist
     to: app-dist
   # Share the terminal host, PTY, and opt-in chat command runner with the CLI.

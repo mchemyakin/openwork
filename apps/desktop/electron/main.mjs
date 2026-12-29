@@ -114,10 +114,7 @@ import {
 import { createWindowsShortcutScheduler, readWindowsShortcutMarker } from "./windows-shortcut.mjs";
 import { resetMacDockIcon } from "./brand-icon-darwin.mjs";
 
-import { desktopFreeBootstrapEligible } from "./desktop-free-eligibility.mjs";
-import { createDesktopFreeSigner } from "./desktop-free-signer.mjs";
 import { readComputersMachineKey } from "./desktop-machine-id.mjs";
-import { applyDesktopFreeBuildSettings, loadDesktopFreeReleaseKey } from "./desktop-free-release.mjs";
 import {
   captureResourcePressure,
   captureStartupException,
@@ -645,40 +642,9 @@ function selectDownloadFile(files, arch) {
 }
 
 async function resolveCorrectArchitectureDownloadUrl(arch, version, assetName) {
-  const manifestUrl = `${RELEASE_DOWNLOAD_BASE_URL}/${updaterManifestName(arch)}`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
-  try {
-    const response = await electronNet.fetch(manifestUrl, {
-      signal: controller.signal,
-      headers: { Accept: "text/yaml, text/plain, */*" },
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const rawManifest = await response.text();
-    const selected = selectDownloadFile(parseUpdaterManifestFiles(rawManifest), arch);
-    const resolved = resolveCompatibleArchitectureDownloadUrl({
-      rawManifest,
-      selectedUrl: selected?.url ?? null,
-      version,
-      assetName,
-      releaseDownloadBaseUrl: RELEASE_DOWNLOAD_BASE_URL,
-      runtime: { platform: process.platform },
-    });
-    if (!resolved.osSupport.supported) {
-      const required = resolved.osSupport.minimumMacOSVersion
-        ? `macOS ${resolved.osSupport.minimumMacOSVersion}`
-        : `OS kernel ${resolved.osSupport.minimumSystemVersion}`;
-      console.info(
-        `[architecture] skipping latest download URL: requires ${required} (running ${resolved.osSupport.runningVersion ?? "unknown"})`,
-      );
-    }
-    return resolved.url;
-  } catch (error) {
-    console.warn("[architecture] failed to resolve latest download URL", error);
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
+  // Local-only build: the release host is never contacted, even to resolve a
+  // mismatched-architecture download. Report that no download is available.
+  return null;
 }
 
 async function resolveArchitectureInfo() {
@@ -1744,8 +1710,6 @@ function validateSkillName(raw) {
   return trimmed;
 }
 
-// Apply the build opt-out before the runtime captures inherited environment values.
-await applyDesktopFreeBuildSettings({ appVersion: resolveAppVersion(app) });
 // Started the first time an engine is to follow the computer's proxy
 // settings, and kept for the life of the app: engines hold its address.
 let systemProxyRelay;
@@ -1787,17 +1751,6 @@ const runtimeManager = createRuntimeManager({
       buttons: ["Cancel", label], defaultId: 0, cancelId: 0, noLink: true,
     });
     return response === 1;
-  },
-  anonymousInference: {
-    desktop: createDesktopFreeSigner({
-      filePath: path.join(app.getPath("userData"), "desktop-free-identity.bin"),
-      loadSafeStorage: () => require("electron").safeStorage,
-      platform: process.platform,
-      arch: process.arch,
-      appVersion: resolveAppVersion(app),
-      isEligible: () => desktopFreeBootstrapEligible(DESKTOP_DISTRIBUTION, workspaceStore.readDesktopBootstrapConfigSync()),
-      releaseSecret: () => loadDesktopFreeReleaseKey(resolveAppVersion(app)),
-    }),
   },
 });
 const initialRunnerBootstrap = workspaceStore.readDesktopBootstrapConfigSync();

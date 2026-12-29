@@ -1451,7 +1451,7 @@ export function createRuntimeManager({
   trustedDenOrigin = noConfiguredDenOrigin,
   onDesktopUpdateModeAnswered = async () => {},
   engineSystemProxyEnv = undefined,
-  localManagedMcpVaultKey,
+  localManagedMcpVaultKey = undefined,
   driveFileApproval = undefined,
   anonymousInference = undefined,
   workspaceMkdir = mkdir,

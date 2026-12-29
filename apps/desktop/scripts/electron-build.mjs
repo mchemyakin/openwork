@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prepareServerConstants } from "./prepare-server-constants.mjs";
@@ -12,7 +12,6 @@ const electronHelperDir = resolve(desktopRoot, "resources", "helpers");
 const electronRoot = resolve(desktopRoot, "electron");
 const packagedServerRoot = resolve(desktopRoot, "server");
 const packagedRuntimeRoot = resolve(desktopRoot, ".electron-runtime", "node_modules");
-const sentryBuildConfigPath = resolve(desktopRoot, ".electron-runtime", "openwork-sentry.json");
 
 const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const nodeCmd = process.execPath;
@@ -31,19 +30,6 @@ function run(command, args, cwd, env) {
   if (result.status !== 0) {
     process.exit(result.status ?? 1);
   }
-}
-
-function writeSentryBuildConfig() {
-  const dsn = process.env.OPENWORK_DESKTOP_SENTRY_DSN?.trim() ?? "";
-  const tracesSampleRateRaw = process.env.OPENWORK_DESKTOP_SENTRY_TRACES_SAMPLE_RATE?.trim() ?? "";
-  const tracesSampleRate = tracesSampleRateRaw ? Number(tracesSampleRateRaw) : 0.01;
-  const config = {
-    dsn: dsn || null,
-    tracesSampleRate: Number.isFinite(tracesSampleRate) && tracesSampleRate >= 0 && tracesSampleRate <= 1
-      ? tracesSampleRate
-      : 0.01,
-  };
-  writeFileSync(sentryBuildConfigPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
 
 run(nodeCmd, ["--test", ...["prepare-runtime-node-modules.test.mjs", "prepare-packaged-sandbox-image.test.mjs", "packaged-runtime-dependencies.test.mjs", "packaged-native-signing.test.mjs"].map((name) => resolve(__dirname, name))], desktopRoot);
@@ -67,9 +53,6 @@ if (!process.argv.includes("--server-built")) {
 }
 run(nodeCmd, [resolve(__dirname, "prepare-runtime-node-modules.mjs"), "--outdir", packagedRuntimeRoot], desktopRoot);
 run(nodeCmd, [resolve(__dirname, "prepare-packaged-sandbox-image.mjs"), "--outdir", resolve(desktopRoot, ".electron-runtime", "sandbox-image")], desktopRoot);
-writeSentryBuildConfig();
-run(pnpmCmd, ["--filter", "@openwork/free-auto", "build"], repoRoot);
-run(nodeCmd, [resolve(__dirname, "prepare-desktop-free-release.mjs")], desktopRoot);
 // Resolve the pinned v1 engine's plugin dependencies at build time. Fresh
 // desktops unpack this install instead of requiring npm access to open a folder.
 run(nodeCmd, [resolve(repoRoot, "apps/server/scripts/build-opencode-plugin-deps.mjs"), "--desktop"], repoRoot);

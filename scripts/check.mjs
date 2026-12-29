@@ -49,7 +49,6 @@ export const CHECKS = [
       "apps/desktop/electron/window-in-view.test.mjs",
       "apps/desktop/electron/context-menu.test.mjs",
       "apps/desktop/electron/client-certificates.test.mjs",
-      "apps/desktop/electron/desktop-analytics.test.mjs",
       "apps/desktop/electron/computer-diagnostics.test.mjs",
       "apps/desktop/electron/open-with-discovery.test.mjs",
       "apps/desktop/electron/open-with-app-icons.test.mjs",

@@ -370,7 +370,7 @@ export function registerUpdaterIpc({
   app,
   ipcMain,
   getMainWindow,
-  loadAutoUpdater = () => import("electron-updater"),
+  loadAutoUpdater = async () => { throw new Error("Updates are disabled in this build"); },
   manifestChannel = "latest",
   appIdentifier = MACOS_MANAGED_UPDATE_DOMAIN,
   shipItDefaultsDomain = SHIP_IT_DEFAULTS_DOMAIN,
@@ -391,7 +391,9 @@ export function registerUpdaterIpc({
   // and the renderer must not be able to check for, stage, or install updates.
   assertActivation = () => {},
 }) {
-  let autoUpdaterInstance = null;
+  // Always null in this build: updates are disabled, so no AutoUpdater is ever
+  // loaded. The annotation keeps the disabled-lifecycle reads below type-clean.
+  let autoUpdaterInstance = /** @type {any} */ (null);
   let autoUpdaterLoadPromise = null;
   let lastDownloadTarget = null;
   let retryIndex = 0;
@@ -553,62 +555,10 @@ export function registerUpdaterIpc({
   }
 
   async function ensureAutoUpdater() {
-    if (!app.isPackaged) return null;
-    if (await blockedUpdate()) return null;
-    if (!autoUpdaterLoadPromise) {
-      autoUpdaterLoadPromise = (async () => {
-        try {
-          const mod = await loadAutoUpdater();
-          if (await blockedUpdate()) {
-            autoUpdaterLoadPromise = null;
-            return null;
-          }
-          autoUpdaterInstance = mod.autoUpdater ?? mod.default?.autoUpdater ?? null;
-          if (autoUpdaterInstance) {
-            autoUpdaterInstance.autoDownload = false;
-            autoUpdaterInstance.autoInstallOnAppQuit = !sessionEnding;
-            // Differential (blockmap) downloads reconstruct the update zip from the
-            // installed app + a diff. On macOS that reconstructed bundle is what
-            // feeds Squirrel's fragile move-based install, and is a common trigger
-            // for the "Failed to copy bundle … no such file" abort. Download the
-            // full zip instead — alpha builds are swapped wholesale anyway.
-            autoUpdaterInstance.disableDifferentialDownload = true;
-            // Make Squirrel.Mac write contents in place rather than moving whole
-            // bundles, set once in the app's own defaults domain before the
-            // first native update check (see enableSquirrelDirectContentsWrite).
-            enableSquirrelDirectContentsWrite(systemPreferences, platform);
-            autoUpdaterInstance.on("error", (err) => {
-              if (invokingExplicitInstall) explicitInstallError = err;
-              // Do not invalidate a staged download on arbitrary updater errors.
-              // A later transient check failure does not delete the downloaded
-              // update; quitAndInstall reports a descriptive failure if it is gone.
-              console.warn("[updater] error", err);
-            });
-            autoUpdaterInstance.on("update-downloaded", () => {
-              if (platform !== "darwin") updateDownloaded = true;
-            });
-            // Forward download progress to the renderer so the UI can show
-            // incremental bytes instead of staying stuck at 0.
-            autoUpdaterInstance.on("download-progress", (info) => {
-              if (Number.isSafeInteger(info.transferred) && info.transferred >= 0) transferred = info.transferred;
-              sendToRenderer("openwork:updater:download-progress", {
-                bytesPerSecond: info.bytesPerSecond ?? 0,
-                percent: info.percent ?? 0,
-                transferred: info.transferred ?? 0,
-                total: info.total ?? 0,
-                delta: info.delta ?? 0,
-              });
-            });
-            await applyElectronUpdaterFeed(app, autoUpdaterInstance, null, manifestChannel);
-          }
-        } catch (error) {
-          console.warn("[updater] electron-updater not available", error);
-          autoUpdaterInstance = null;
-        }
-        return autoUpdaterInstance;
-      })();
-    }
-    return autoUpdaterLoadPromise;
+    // Local-only build: automatic updates are disabled entirely. The updater
+    // module is never loaded and no update feed is ever contacted; every
+    // check, download and install path reports the updater as unavailable.
+    return null;
   }
 
   async function downloadAndStageUpdate(updater, version) {
@@ -687,29 +637,9 @@ export function registerUpdaterIpc({
   }
 
   async function inspectRecoveryArtifact(version) {
-    if (!electronNet?.fetch) return { artifact: null, unsupportedOs: false };
-    try {
-      const manifestUrl = `https://github.com/different-ai/openwork/releases/download/v${version}/${recoveryManifestName(platform, arch, distribution)}`;
-      const response = await electronNet.fetch(manifestUrl, { headers: { Accept: "text/yaml, text/plain, */*" } });
-      if (!response.ok) return { artifact: null, unsupportedOs: false };
-      const rawManifest = await response.text();
-      const osSupport = evaluateUpdateOsSupport(parseManifestMinimumOs(rawManifest), runtimeOs);
-      if (!osSupport.supported) {
-        logUnsupportedOsSkip(version, osSupport);
-        return { artifact: null, unsupportedOs: true };
-      }
-      return {
-        artifact: selectRecoveryArtifact(parseRecoveryManifest(rawManifest), {
-          version,
-          platform,
-          arch,
-          distribution,
-        }),
-        unsupportedOs: false,
-      };
-    } catch {
-      return { artifact: null, unsupportedOs: false };
-    }
+    // Local-only build: recovery installers are never fetched from the
+    // release host. Recovery reports that no artifact is available.
+    return { artifact: null, unsupportedOs: false };
   }
 
   async function resolveRecoveryArtifact(version) {

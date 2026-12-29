@@ -10,7 +10,9 @@ import { fetchAgentContextDiagnosticsResponse } from "./agent-context-diagnostic
 
 async function mainFetchHandler(desktopTransfers, fetcher = fetchFiniteDesktopHttp, externalFetch = noExternal) {
   const source = await readFile(new URL("./main.mjs", import.meta.url), "utf8");
-  const match = source.match(/"__fetch": (async \(event, \.\.\.args\) => \{[\s\S]*?\n  \}),\n  "__cancelTransfer"/);
+  // \r?\n: checkouts on Windows (core.autocrlf) are CRLF; the handler body is
+  // evaluated as-is, so only the line breaks around the anchors need tolerating.
+  const match = source.match(/"__fetch": (async \(event, \.\.\.args\) => \{[\s\S]*?\r?\n  \}),\r?\n  "__cancelTransfer"/);
   assert.ok(match, "Main finite-fetch handler must be exercised, not a copied cancellation policy");
   return runInNewContext(`(${match[1]})`, {
     fetchFiniteDesktopHttp: fetcher, fetchAgentContextDiagnosticsResponse, electronNet: { fetch: externalFetch },

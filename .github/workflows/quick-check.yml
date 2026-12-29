@@ -145,7 +145,6 @@ jobs:
           apps/desktop/electron/window-in-view.test.mjs
           apps/desktop/electron/context-menu.test.mjs
           apps/desktop/electron/client-certificates.test.mjs
-          apps/desktop/electron/desktop-analytics.test.mjs
           apps/desktop/electron/computer-diagnostics.test.mjs
           apps/desktop/electron/open-with-discovery.test.mjs
           apps/desktop/electron/open-with-app-icons.test.mjs
@@ -464,7 +463,6 @@ jobs:
         run: pnpm --dir apps/app exec bun test --isolate tests/window-in-view.test.tsx
       - name: Test the desktop update policy contract
         run: node --test packages/types/test/desktop-update-policy.test.ts
-      # The native quit-hook contract needs the lockfile-installed electron-updater.
       - name: Test desktop update policy
         run: |
           pnpm --dir apps/desktop test:updater

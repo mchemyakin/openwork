@@ -1,9 +1,10 @@
-import { type DenSettings, readDenSettings, resolveDenBaseUrls } from "./den";
-import { desktopFetchViaMain } from "./desktop";
-import { isDesktopRuntime } from "./runtime-env";
-
-const INGEST_PATH = "/v1/telemetry/ingest";
-const INGEST_TIMEOUT_MS = 5_000;
+/**
+ * Local-only build: Den telemetry is removed. No events are queued, batched,
+ * or posted to any telemetry ingest endpoint — this build never contacts a
+ * Den host. The export surface is preserved so session sync and the session
+ * route keep compiling, but every entry point is inert.
+ */
+import type { DenSettings } from "./den";
 
 export type TelemetryDimensionInput = {
   type: string;
@@ -19,123 +20,32 @@ type TelemetryEventFields = {
   dimensions?: TelemetryDimensionInput[];
 };
 
-type TelemetryEvent = TelemetryEventFields & {
-  type: string;
-  timestamp: string;
-  source: "app";
-};
-
-let pendingEvents: TelemetryEvent[] = [];
-let pendingContext: string | null = null;
-let flushTimer: ReturnType<typeof setTimeout> | null = null;
-const FLUSH_INTERVAL_MS = 10_000;
-const MAX_BATCH_SIZE = 50;
-
-export function resolveDenTelemetryIngestUrl(settings: DenSettings): string | null {
-  if (!settings.authToken) return null;
-
-  const baseUrls = resolveDenBaseUrls({
-    baseUrl: settings.baseUrl,
-    apiBaseUrl: settings.apiBaseUrl,
-  });
-
-  return `${baseUrls.apiBaseUrl}${INGEST_PATH}`;
+/** Never resolves: there is no telemetry ingest endpoint in this build. */
+export function resolveDenTelemetryIngestUrl(_settings: DenSettings): string | null {
+  return null;
 }
 
-export function telemetryContextKey(settings: DenSettings): string | null {
-  if (!settings.authToken) return null;
-  return JSON.stringify([settings.baseUrl, settings.apiBaseUrl ?? null, settings.authToken, settings.activeOrgId ?? null]);
+/** Never resolves: there is no telemetry context in this build. */
+export function telemetryContextKey(_settings: DenSettings): string | null {
+  return null;
 }
 
-function discardPending(): void {
-  pendingEvents = [];
-  pendingContext = null;
+/** No-op: telemetry events are not reported off this machine. */
+export function trackTelemetryEvent(_type: string, _fields: TelemetryEventFields = {}): void {
 }
 
-async function flushEvents(): Promise<void> {
-  if (pendingEvents.length === 0) return;
-
-  const settings = readDenSettings();
-  const context = telemetryContextKey(settings);
-  if (!context || context !== pendingContext) {
-    discardPending();
-    return;
-  }
-
-  const url = resolveDenTelemetryIngestUrl(settings);
-  if (!url) {
-    discardPending();
-    return;
-  }
-
-  const batch = pendingEvents.splice(0, MAX_BATCH_SIZE);
-  if (pendingEvents.length === 0) pendingContext = null;
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), INGEST_TIMEOUT_MS);
-
-    try {
-      const fetchImpl = isDesktopRuntime() && new URL(url).origin !== window.location.origin
-        ? desktopFetchViaMain
-        : globalThis.fetch;
-      await fetchImpl(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${settings.authToken}`,
-        },
-        body: JSON.stringify({ events: batch }),
-        signal: controller.signal,
-        credentials: "include",
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-  } catch {
-  }
+/** No-op: session activity is not reported off this machine. */
+export function trackSessionActive(_sessionId?: string, _dimensions?: TelemetryDimensionInput[]): void {
 }
 
-function scheduleFlush(): void {
-  if (flushTimer) return;
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
-    void flushEvents();
-  }, FLUSH_INTERVAL_MS);
+/** No-op: task starts are not reported off this machine. */
+export function trackTaskStarted(_sessionId: string, _dimensions?: TelemetryDimensionInput[]): void {
 }
 
-export function trackTelemetryEvent(type: string, fields: TelemetryEventFields = {}): void {
-  const context = telemetryContextKey(readDenSettings());
-  if (!context) return;
-  if (pendingContext !== null && pendingContext !== context) discardPending();
-  pendingContext = context;
-
-  pendingEvents.push({
-    type,
-    timestamp: new Date().toISOString(),
-    source: "app",
-    ...fields,
-  });
-
-  if (pendingEvents.length >= MAX_BATCH_SIZE) {
-    void flushEvents();
-  } else {
-    scheduleFlush();
-  }
+/** No-op: task completions are not reported off this machine. */
+export function trackTaskCompleted(_sessionId: string, _durationMs: number): void {
 }
 
-export function trackSessionActive(sessionId?: string, dimensions?: TelemetryDimensionInput[]): void {
-  trackTelemetryEvent("session.active", { sessionId, dimensions });
-}
-
-export function trackTaskStarted(sessionId: string, dimensions?: TelemetryDimensionInput[]): void {
-  trackTelemetryEvent("task.started", { sessionId, dimensions });
-}
-
-export function trackTaskCompleted(sessionId: string, durationMs: number): void {
-  trackTelemetryEvent("task.completed", { sessionId, durationMs, success: true });
-}
-
-export function trackTaskFailed(sessionId: string, durationMs: number): void {
-  trackTelemetryEvent("task.failed", { sessionId, durationMs, success: false });
+/** No-op: task failures are not reported off this machine. */
+export function trackTaskFailed(_sessionId: string, _durationMs: number): void {
 }
