@@ -2,7 +2,46 @@ import { createHash, randomUUID } from "node:crypto"
 import { constants } from "node:fs"
 import { chmod, mkdir, open, rename, unlink } from "node:fs/promises"
 import { join } from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 import { emptyJournal, parseJournal, serializeJournal } from "@openwork/remote-sessions"
+
+/**
+ * Windows refuses to replace a file that another handle still holds open (even
+ * a read-only one), so a concurrent journal read can fail the atomic replace,
+ * and a failed save fail-closes the runner — so retry instead.
+ *
+ * The first retry phase runs at event-loop pace (setImmediate). Timer-based
+ * backoffs are a trap here: Windows quantizes timer delays to the ~15.6ms
+ * system tick, so a poll loop (say, a UI watching the journal) and a timer
+ * retry share the same tick grid and can phase-lock — the retry lands inside
+ * the reader's lock window on every attempt, no matter how many times it
+ * fires. setImmediate retries run between loop iterations instead, landing in
+ * the gaps while the reader's handle is closed.
+ *
+ * If the lock somehow persists past that (an antivirus scan holding the file),
+ * a second phase falls back to a jittered timer backoff. On POSIX the first
+ * attempt always succeeds, so neither phase adds latency there.
+ */
+const RENAME_LOOP_ATTEMPTS = 200
+const RENAME_TIMER_ATTEMPTS = 5
+async function renameWithRetry(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(from, to)
+      return
+    } catch (error) {
+      const retryable = error?.code === "EPERM" || error?.code === "EBUSY"
+      if (!retryable) throw error
+      if (attempt < RENAME_LOOP_ATTEMPTS) {
+        await new Promise((resolve) => setImmediate(resolve))
+        continue
+      }
+      const timerAttempt = attempt - RENAME_LOOP_ATTEMPTS
+      if (timerAttempt >= RENAME_TIMER_ATTEMPTS) throw error
+      await delay(100 + timerAttempt * 150 + Math.floor(Math.random() * 100))
+    }
+  }
+}
 
 /** Account identity comes from Den's signed token claims, never a renderer-selected account or credential. */
 export function desktopSessionRunnerPartition(baseUrl, account) {
@@ -59,7 +98,7 @@ export function createDesktopSessionJournal(root, partition) {
         await handle.sync()
         await handle.close()
         handle = null
-        await rename(temporaryPath, filePath)
+        await renameWithRetry(temporaryPath, filePath)
         // Persist the rename as well as the contents where directory fsync is
         // supported. Windows cannot open directories as file handles.
         if (process.platform !== "win32") {
