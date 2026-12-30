@@ -1,9 +1,8 @@
 /** @jsxImportSource react */
-import { ArrowLeft, Cloud, FileText, MoreHorizontal, TextSearch } from "lucide-react";
+import { ArrowLeft, FileText, MoreHorizontal, TextSearch } from "lucide-react";
 import { SidebarMenuButton, SidebarMenuItem, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PublicPart } from "@/react-app/kernel/modules/public-part";
-import { t } from "../../../../i18n";
 
 export function MobileChatNavigation({ layoutActive }: { layoutActive?: boolean }) {
   const { openMobile } = useSidebar();
@@ -24,7 +23,6 @@ export type MobileChatActionsProps = {
   onFind?: () => void;
   onFiles: () => void;
   fileCount: number;
-  onSignIn?: () => void;
   onParent?: () => void;
 };
 
@@ -59,7 +57,6 @@ export function MobileChatActions(props: MobileChatActionsProps) {
             <PublicPart path="session.navigation.actions.files" active={props.layoutActive} value={{ label: "Files", Icon: FileText, count: props.fileCount, invoke: select(props.onFiles) }}>
               {({ label, Icon, invoke, count }) => <DropdownMenuItem onClick={invoke}><Icon />{label}{count > 0 ? ` (${count})` : ""}</DropdownMenuItem>}
             </PublicPart>
-            {props.onSignIn ? <DropdownMenuItem onClick={select(props.onSignIn)}><Cloud />{t("den.signin_button")}</DropdownMenuItem> : null}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

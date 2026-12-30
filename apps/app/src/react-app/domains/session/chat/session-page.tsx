@@ -16,12 +16,10 @@ import { AppFrame } from "@/react-app/kernel/modules/app-frame";
 import { PublicPart } from "@/react-app/kernel/modules/public-part";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { usePanelRef } from "react-resizable-panels";
-import { DesktopUpdateButton } from "../../settings/state/desktop-updater-provider";
-import { Archive, ArchiveRestore, ArrowLeft, ChevronDown, Cloud, FileText, Globe, Columns2, MoreHorizontal, PanelRight, PanelRightClose, TextSearch, Zap } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, ChevronDown, FileText, Globe, Columns2, MoreHorizontal, PanelRight, PanelRightClose, TextSearch, Zap } from "lucide-react";
 
 import { resolveExtensionIconSrc } from "@/react-app/design-system/extension-icon-src";
 import { t } from "../../../../i18n";
-import { useCloudSignIn } from "../../cloud/sign-in-return";
 import { type OpenworkServerClient, type OpenworkServerStatus } from "../../../../app/lib/openwork-server";
 import { getDisplaySessionTitle } from "../../../../app/lib/session-title";
 import type { BootPhase } from "../../../../app/lib/startup-boot";
@@ -53,7 +51,6 @@ import {
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { GroupCreationContent } from "../sidebar/project-dialog";
 import { ConfirmModal } from "../../../design-system/modals/confirm-modal";
-import { useDenAuth } from "../../cloud/den-auth-provider";
 import { panelSessionForChatItem, panelSessionForWorkbench } from "./workbench-panel-session";
 import { WorkbenchPanelGroup, PRIMARY_PANEL_ID, sideChatPanelId } from "./workbench-panel-group";
 import ProviderAuthModal, { type ProviderAuthModalProps } from "../../connections/provider-auth/provider-auth-modal";
@@ -290,7 +287,6 @@ export type SessionPageProps = {
   hasUsableModel?: boolean;
   providers?: ProviderListItem[];
   mcpConnectedCount: number;
-  onSendFeedback: () => void;
   onOpenSettings: () => void;
   onOpenExtensions: () => void;
   onLibraryStart?: (kind: "connection" | "skill") => void;
@@ -470,7 +466,6 @@ export function SessionPage(pageProps: SessionPageProps) {
     return session ? Boolean(session.time?.archived) : undefined;
   };
   const { config: shellConfig } = useShellConfig();
-  const denAuth = useDenAuth();
   const isMobile = useIsMobile();
   const bootOverlayVisible = useBootOverlayVisible();
   const sidebarOpen = useUiStateStore((state) => state.sidebarOpen);
@@ -575,11 +570,6 @@ export function SessionPage(pageProps: SessionPageProps) {
     activeTabType: activePanelTab?.type ?? null,
     emptyView: emptyPanelView,
   });
-  const showCloudSignIn = shellConfig.cloudSignin && !denAuth.isSignedIn && denAuth.status !== "checking";
-  const cloudSignIn = useCloudSignIn();
-  const openCloudSignIn = useCallback(() => {
-    cloudSignIn({ workspaceId: props.selectedWorkspaceId, sessionId: props.selectedSessionId });
-  }, [cloudSignIn, props.selectedSessionId, props.selectedWorkspaceId]);
 
   useReactRenderWatchdog("SessionPage", {
     selectedSessionId: props.selectedSessionId,
@@ -696,7 +686,6 @@ export function SessionPage(pageProps: SessionPageProps) {
   const sessionRunsLocally = fileOriginForRuntime({ desktop: isElectronRuntime(), serverUrl: props.openworkServerClient?.baseUrl, sandboxBackend: props.selectedWorkspaceDisplay.sandboxBackend }) === "local";
   const nativeShell = isElectronRuntime();
   const compactChrome = !isMobile && !props.mainContentHeaderActionsRef && (nativeShell || props.serverlessWorkspace === true);
-  const nativeSignIn = compactChrome && nativeShell;
   const flatPanes = compactChrome && !props.developerMode && props.primarySurface !== "flat";
   const [primaryChatElement, setPrimaryChatElement] = useState<HTMLElement | null>(null);
   const computerUse = isElectronRuntime();
@@ -1832,7 +1821,6 @@ export function SessionPage(pageProps: SessionPageProps) {
                   </Button>}
                 </PublicPart>
               ) : null}
-              <DesktopUpdateButton />
               {(!parentSideChatsEnabled || !props.currentSessionMenuActions) && !compactChrome && !props.primarySlot && findButtonSessionId && !hasMainContentTakeover ? (
                 <PublicPart path="session.header.find" active={layoutActive} value={{ label: t("session_management.find_in_conversation"), Icon: TextSearch, invoke: () => useSessionFindStore.getState().openFind({ sessionId: findButtonSessionId }) }}>
                   {({ label, Icon, invoke }) => <Tooltip>
@@ -1876,19 +1864,6 @@ export function SessionPage(pageProps: SessionPageProps) {
                     <TooltipContent>{label} ({isMacPlatform() ? "⌘⇧E" : "Ctrl+Shift+E"})</TooltipContent>
                   </Tooltip>}
                 </PublicPart>
-              ) : null}
-              {showCloudSignIn && !nativeSignIn ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="hidden lg:inline-flex"
-                  onClick={openCloudSignIn}
-                  title={t("den.signin_title")}
-                  aria-label={t("den.signin_title")}
-                >
-                  <Cloud className="size-3.5" />
-                  <span>{t("den.signin_button")}</span>
-                </Button>
               ) : null}
               <DropdownMenu>
                 <PublicPart path="session.navigation.more" active={layoutActive} value={{ label: "More actions", Icon: MoreHorizontal }}>
@@ -1935,12 +1910,6 @@ export function SessionPage(pageProps: SessionPageProps) {
                       {label}{count > 0 ? ` (${count})` : ""}
                     </DropdownMenuItem>}
                   </PublicPart>
-                  {showCloudSignIn ? (
-                    <DropdownMenuItem onClick={openCloudSignIn}>
-                      <Cloud className="size-4" />
-                      {t("den.signin_button")}
-                    </DropdownMenuItem>
-                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
               {!isElectronRuntime() && props.openworkServerClient ? <CloudComputerControl client={props.openworkServerClient} /> : null}
@@ -1987,8 +1956,6 @@ export function SessionPage(pageProps: SessionPageProps) {
     reloadError: props.statusBar?.reloadError,
     openWorkConnectState: props.statusBar?.openWorkConnectState,
     onOpenDiagnostics: props.statusBar?.onOpenDiagnostics,
-    onSendFeedback: props.onSendFeedback,
-    directSignIn: nativeSignIn,
   });
 
   const extensionPanel = (
@@ -2139,7 +2106,6 @@ export function SessionPage(pageProps: SessionPageProps) {
               onFind={findButtonSessionId ? () => useSessionFindStore.getState().openFind({ sessionId: findButtonSessionId }) : undefined}
               onFiles={openArtifactRailPane}
               fileCount={artifactTargetCount}
-              onSignIn={showCloudSignIn ? openCloudSignIn : undefined}
               onParent={parentSessionLink ? returnFromChild : undefined}
             />
           ) : undefined}

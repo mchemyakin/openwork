@@ -15,13 +15,11 @@ import {
   Monitor,
   Paintbrush,
   Puzzle,
-  RefreshCcw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Store,
   Terminal,
-  UserCircle,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -83,8 +81,6 @@ export function getSettingsTabIcon(tab: SettingsTab) {
       return SlidersHorizontal;
     case "permissions":
       return FolderLock;
-    case "cloud-account":
-      return UserCircle;
     case "usage":
       return Gauge;
     case "connect":
@@ -110,8 +106,6 @@ export function getSettingsTabIcon(tab: SettingsTab) {
     case "computer":
     case "devices":
       return Monitor;
-    case "updates":
-      return RefreshCcw;
     case "recovery":
       return ShieldCheck;
     case "debug":
@@ -133,8 +127,6 @@ export function getSettingsTabLabel(tab: SettingsTab) {
       return "Preferences";
     case "permissions":
       return "Permissions";
-    case "cloud-account":
-      return t("settings.tab_cloud_account");
     case "usage":
       return "Usage";
     case "connect":
@@ -161,8 +153,6 @@ export function getSettingsTabLabel(tab: SettingsTab) {
       return "Computer use";
     case "devices":
       return "Devices";
-    case "updates":
-      return t("settings.tab_updates");
     case "recovery":
       return t("settings.tab_recovery");
     case "debug":
@@ -185,8 +175,6 @@ export function getSettingsTabDescription(tab: SettingsTab, projects = false) {
       return "Default model, reasoning, and compaction";
     case "permissions":
       return "Authorized folders and file access";
-    case "cloud-account":
-      return t("settings.tab_description_cloud_account");
     case "usage":
       return "How much of your limits is left";
     case "connect":
@@ -213,8 +201,6 @@ export function getSettingsTabDescription(tab: SettingsTab, projects = false) {
       return "Let the agent use apps on this computer";
     case "devices":
       return "Your desktops and cloud computers";
-    case "updates":
-      return t("settings.tab_description_updates");
     case "recovery":
       return t("settings.tab_description_recovery");
     case "debug":
@@ -237,7 +223,6 @@ export function getGlobalSettingsTabs(
 ): SettingsTab[] {
   const tabs: SettingsTab[] = ["ai", "ollama", "appearance", "shortcuts", "environment"];
   if (options.desktop) tabs.push("computer");
-  if (capabilities.autoUpdate) tabs.push("updates");
   if (developerMode) tabs.push("debug");
   return tabs;
 }
@@ -249,7 +234,6 @@ export function isProjectSettingsTab(tab: SettingsTab) {
 }
 
 export const CLOUD_SETTINGS_TABS: SettingsTab[] = [
-  "cloud-account",
   "usage",
 ];
 

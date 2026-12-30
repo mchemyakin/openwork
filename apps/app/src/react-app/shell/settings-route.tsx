@@ -132,7 +132,7 @@ import { useOrgFeature, useOrgFeatureState } from "@/react-app/domains/cloud/use
 import { isOpencodeV2Client } from "@/app/lib/opencode-v2-adapter";
 import { useCloudChatAccess, useDesktopFeature } from "@/react-app/domains/session/status/use-desktop-feature";
 import { useRemoteHelperScope } from "@/react-app/domains/session/remote-threads/use-remote-helper-scope";
-import { CloudAccountView, DenSignedOutPanel } from "@/react-app/domains/settings/pages/cloud-account-view";
+import { DenSignedOutPanel } from "@/react-app/domains/settings/pages/cloud-account-view";
 import {
   connectPluginsForComposer,
   EMPTY_CONNECT_CAPABILITY_INVENTORY,
@@ -152,7 +152,6 @@ import { ExtensionsView, sectionForFilter, type ExtensionsSection } from "@/reac
 import { McpView } from "@/react-app/domains/settings/pages/mcp-view";
 import { buildLibraryModelProviders } from "@/react-app/shell/library-model-providers";
 import { RecoveryView } from "@/react-app/domains/settings/pages/recovery-view";
-import { UpdatesView } from "@/react-app/domains/settings/pages/updates-view";
 import { useDebugViewModel } from "@/react-app/domains/settings/state/debug-view-model";
 import { useDesktopUpdater } from "@/react-app/domains/settings/state/desktop-updater-provider";
 import { CloudSessionProvider, useCloudSession } from "@/react-app/domains/settings/cloud/cloud-session-provider";
@@ -219,7 +218,6 @@ import { CommandPalette, type PaletteItem } from "./command-palette";
 import { applyDefaultModelPreference } from "./command-palette-models";
 import { buildCommandPaletteSessions } from "./command-palette-sessions";
 import { useCommandPaletteShortcut, useNewSessionShortcut } from "./use-shell-shortcuts";
-import { buildFeedbackUrl } from "@/app/lib/feedback";
 import { getDenInferenceUrl, markFeatureUsed, isDenOrgAdminRole, readDenSettings, type DenSettings } from "@/app/lib/den";
 import { denDashboardUrl } from "@/app/lib/den-dashboard-links";
 import { useOpenOrganizationPage } from "@/react-app/infra/organization-navigation";
@@ -343,7 +341,6 @@ export function parseSettingsPath(pathname: string): {
     case "computer":
     case "devices":
     case "environment":
-    case "updates":
     case "debug":
     case "import":
       return { tab: head, redirectPath: null };
@@ -351,10 +348,11 @@ export function parseSettingsPath(pathname: string): {
       return { tab: "project", redirectPath: null, projectGroupId: tail ? decodeURIComponent(tail) : undefined };
     case "advanced":
       return { tab: "advanced", redirectPath: null, advancedSection: tail };
-    case "cloud-account":
     case "cloud-providers":
     case "usage":
       return { tab: head, redirectPath: null };
+    case "cloud-account":
+      return { tab: "general", redirectPath: "general" };
     case "connect":
       return { tab: "extensions", redirectPath: "extensions", extensionsSection: "all" };
     case "recovery":
@@ -367,7 +365,7 @@ export function parseSettingsPath(pathname: string): {
       return { tab: "extensions", redirectPath: "extensions", extensionsSection: "all" };
     case "den":
     case "cloud-workers":
-      return { tab: "cloud-account", redirectPath: "cloud-account" };
+      return { tab: "general", redirectPath: "general" };
     case "extensions":
       if (tail === "mcp") return { tab: "extensions", redirectPath: "extensions/mcps", extensionsSection: "mcps" };
       if (
@@ -1275,7 +1273,6 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
     },
   });
   const electronUpdaterState = useDesktopUpdater();
-  const { updateAutoCheck, setUpdateAutoCheck, updateAutoDownload, setUpdateAutoDownload } = electronUpdaterState;
 
   const workspaceSessionGroups = useMemo(
     () => toSessionGroups(workspaces, sessionsByWorkspaceId, errorsByWorkspaceId,
@@ -2460,8 +2457,6 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
             projects={project !== null}
             onOpenChatSettings={openChatSettings}
             developerMode={developerMode}
-            onSendFeedback={() => platform.openLink(buildFeedbackUrl({ entrypoint: "settings" }))}
-            onReportIssue={() => platform.openLink("https://github.com/different-ai/openwork/issues/new?template=bug.yml")}
           />
         );
       case "project": {
@@ -2689,10 +2684,6 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
             autoCompactContext={autoCompactContext}
             autoCompactContextBusy={autoCompactContextBusy || !autoCompactContextEditable}
             onToggleAutoCompactContext={toggleAutoCompactContext}
-            analyticsEnabled={local.prefs.analyticsEnabled}
-            onToggleAnalytics={() => {
-              local.setPrefs((previous) => ({ ...previous, analyticsEnabled: !previous.analyticsEnabled }));
-            }}
             followUpDefault={local.prefs.followUpDefault}
             onFollowUpDefaultChange={(followUpDefault) => {
               local.setPrefs((previous) => ({ ...previous, followUpDefault }));
@@ -2824,13 +2815,6 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
 
           />
         );
-      case "cloud-account":
-        return (
-          <CloudAccountView
-            developerMode={developerMode}
-            session={denSession}
-          />
-        );
       case "usage":
         return <GatewayUsageSettingsView onOpenAccount={openCloudAccountSettings} />;
       case "cloud-providers":
@@ -2947,32 +2931,6 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
         return <ComputerUseView />;
       case "devices":
         return <DevicesSettingsPanel />;
-      case "updates":
-        return (
-          <UpdatesView
-            busy={busy}
-            webDeployment={platform.platform === "web"}
-            appVersion={electronUpdaterState.appVersion}
-            updateEnv={electronUpdaterState.updateEnv}
-            updateAutoCheck={updateAutoCheck}
-            toggleUpdateAutoCheck={() => setUpdateAutoCheck((current) => !current)}
-            updateAutoDownload={updateAutoDownload}
-            toggleUpdateAutoDownload={() => setUpdateAutoDownload((current) => !current)}
-            updateStatus={electronUpdaterState.updateStatus}
-            anyActiveRuns={activeReloadBlockingSessions.length > 0}
-            checkForUpdates={electronUpdaterState.checkForUpdates}
-            downloadUpdate={electronUpdaterState.downloadUpdate}
-            installUpdateAndRestart={electronUpdaterState.installUpdateAndRestart}
-            releaseChannel={local.prefs.releaseChannel ?? "stable"}
-            onReleaseChannelChange={electronUpdaterState.setReleaseChannel}
-            alphaChannelSupported={
-              isElectronRuntime() &&
-              isMacPlatform() &&
-              readDesktopDistributionInfo().flavor === "public" &&
-              desktopConfig.config.allowAlphaUpdates !== false
-            }
-          />
-        );
       case "environment":
         return (
           <EnvironmentView

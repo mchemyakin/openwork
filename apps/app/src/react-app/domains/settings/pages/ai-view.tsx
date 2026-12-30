@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CLAUDE_AGENT_HOST_PROVIDER_ID, CLAUDE_AGENT_PROVIDER_ID, CLAUDE_CODE_NAME, claudeAgentConnected, claudeAgentProblem, type ClaudeAgentSetupState } from "@/app/lib/claude-agent";
+import { CLAUDE_AGENT_PROVIDER_ID, type ClaudeAgentSetupState } from "@/app/lib/claude-agent";
 import { ChevronRight, Lock, Plus } from "lucide-react";
 import { DisconnectProviderDialog, PersonalProviders } from "./audience-rows";
 import { Button } from "@/components/ui/button";
@@ -169,43 +169,12 @@ export function AiSettingsView(props: AiSettingsViewProps) {
   const local = props.connectedProviders.filter((provider) => provider.id !== CLAUDE_AGENT_PROVIDER_ID && !managed(provider) && provider.id !== AUTO_PROVIDER_ID && !isKeylessZenProvider(provider));
   const organization = props.connectedProviders.filter(provider => managed(provider) && (!props.audience || provider.id !== "openwork"));
   const disabled = props.onEnableProvider ? props.disabledProviders ?? [] : [];
-  const showAuto = props.showOpenWorkModelsDeviceRow !== false && !props.autoSwitchedOff && Boolean(props.autoPreferences || props.connectedProviders.some((provider) => provider.id === AUTO_PROVIDER_ID));
-  const autoOff = props.autoPreferences?.enabled === false;
-  const autoAvailable = props.autoPreferences?.available ?? ready;
-  const autoDisabled = Boolean(props.autoBusy || (autoOff && !props.autoPreferences?.canEnable));
-  const autoRow = showAuto ? <ProviderRow
-    testId="settings-auto-provider"
-    scope="device"
-    providerId={AUTO_PROVIDER_ID}
-    synthetic
-    iconId="openwork"
-    name="OpenWork Free"
-    status={props.autoBusy ? <ProviderStatus tone="neutral">Saving…</ProviderStatus>
-      : autoOff ? <ProviderStatus tone="neutral">Turned off</ProviderStatus>
-      : !props.autoPreferences && props.autoError ? <ProviderStatus tone="error">Could not verify</ProviderStatus>
-      : autoAvailable ? <ProviderStatus tone="ready">Ready to use</ProviderStatus>
-      : <ProviderStatus tone="neutral">Unavailable</ProviderStatus>}
-    meta={<span className="text-xs text-muted-foreground">On this device only</span>}
-    actions={props.onSetAutoEnabled ? (
-      <PublicPart path="settings.providers.device.free.toggle" value={{ enabled: !autoOff, disabled: autoDisabled }}>
-        <Button variant="outline" size="sm"
-          aria-label={autoOff ? "Turn on OpenWork Free" : "Turn off OpenWork Free"}
-          disabled={autoDisabled}
-          onClick={() => void props.onSetAutoEnabled?.(autoOff)}>
-          {autoOff ? "Turn on" : "Turn off"}
-        </Button>
-      </PublicPart>
-    ) : null}
-  /> : null;
   const locked = !props.canAddProviders;
   const connectDisabled = locked || props.busy || props.providerAuthBusy || (!ready && !props.claudeAgent);
-  const claudeConnected = claudeAgentConnected(props.claudeAgent);
-  const claudeProblem = claudeAgentProblem(props.claudeAgent);
-  const deviceCount = local.length + Number(showAuto) + Number(claudeConnected);
+  const deviceCount = local.length;
   const rowsBusy = props.busy || props.providerAuthBusy || props.disconnectingProviderId !== null;
   const organizationLabel = props.organizationName || "your organization";
   const sharing = Boolean(props.shareRows?.size);
-  const claudeBusy = rowsBusy || Boolean(props.claudeAgent?.busy);
   const retryDisabled = props.busy || loading;
   const enablingDisabled = rowsBusy || (props.enablingProviderId ?? null) !== null;
   const shareState = (providerId: string) => props.shareRows?.get(providerId)?.state ?? null;
@@ -306,29 +275,8 @@ export function AiSettingsView(props: AiSettingsViewProps) {
         <div role="status" aria-label={t("settings.loading_providers")} className="grid gap-2">{[0, 1].map((key) => <div key={key} className="h-16 animate-pulse rounded-2xl bg-muted" />)}</div>
       </PublicPart> : null}
 
-      {props.audience ? <PersonalProviders onRemove={setRemoving} settings={props} local={local} rejected={needsCredentialRecovery}>{props.onSetAutoEnabled ? autoRow : null}</PersonalProviders>
-        : claudeConnected || showAuto || local.length || disabled.length ? <ProviderList scope="device">
-        {claudeConnected ? <ProviderRow
-          testId="local-provider-claude-agent"
-          scope="device"
-          providerId={CLAUDE_AGENT_PROVIDER_ID}
-          iconId={CLAUDE_AGENT_HOST_PROVIDER_ID}
-          name={CLAUDE_CODE_NAME}
-          status={claudeProblem ? <ProviderStatus tone="attention">Needs your sign-in</ProviderStatus>
-            : props.claudeAgent?.checking ? <ProviderStatus tone="neutral">Checking</ProviderStatus>
-            : props.claudeAgent?.verified ? <ProviderStatus tone="ready">Ready to use</ProviderStatus>
-            : <ProviderStatus tone="neutral">Not checked yet</ProviderStatus>}
-          meta={<ProviderMeta id={CLAUDE_AGENT_PROVIDER_ID} parts={[claudeProblem ? claudeProblem.message : "Claude Code login"]} />}
-          actions={<>
-            {claudeProblem ? <PublicPart path="settings.providers.device.recover" value={{ method: "agent", disabled: claudeBusy || !props.onOpenClaudeAgent }}>
-              <Button disabled={claudeBusy || !props.onOpenClaudeAgent} onClick={() => void props.onOpenClaudeAgent?.()}>Sign in again</Button>
-            </PublicPart> : null}
-            <PublicPart path="settings.providers.device.disconnect" value={{ agent: true, disabled: claudeBusy }}>
-              <Button variant="ghost" disabled={claudeBusy} onClick={() => void Promise.resolve(props.onDisconnectProvider(CLAUDE_AGENT_PROVIDER_ID)).catch(() => undefined)}>{t("settings.disconnect")}</Button>
-            </PublicPart>
-          </>}
-        /> : null}
-        {autoRow}
+      {props.audience ? <PersonalProviders onRemove={setRemoving} settings={props} local={local} rejected={needsCredentialRecovery} />
+        : local.length || disabled.length ? <ProviderList scope="device">
         {local.map((provider) => <ProviderRow
           key={provider.id}
           testId={`local-provider-${provider.id}`}
@@ -360,15 +308,6 @@ export function AiSettingsView(props: AiSettingsViewProps) {
         {({ label }) => <p className="text-sm text-muted-foreground">{label}</p>}
       </PublicPart> : null}
 
-      {props.autoError ? <PublicPart path="settings.providers.device.notice" value={{ kind: "free", failed: true }}>
-        <SettingsNotice tone="error">{props.autoError}</SettingsNotice>
-      </PublicPart> : null}
-      {props.autoNotice ? <PublicPart path="settings.providers.device.notice" value={{ kind: "free", failed: false }}>
-        <SettingsNotice><span role="status">{props.autoNotice}</span></SettingsNotice>
-      </PublicPart> : null}
-      {showAuto && props.autoPreferences && !props.autoPreferences.canEnable ? <PublicPart path="settings.providers.device.free.policy" value={{}}>
-        <p className="text-xs text-muted-foreground">OpenWork Free is unavailable on this device or blocked by your organization administrator.</p>
-      </PublicPart> : null}
       {props.providerConnectError ? <PublicPart path="settings.providers.device.notice" value={{ kind: "connect", failed: true }}>
         <SettingsNotice tone="error">{props.providerConnectError}</SettingsNotice>
       </PublicPart> : null}

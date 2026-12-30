@@ -93,7 +93,6 @@ import type {
   WorkspaceDisplay,
   WorkspaceSessionGroup,
 } from "@/app/types";
-import { buildFeedbackUrl } from "@/app/lib/feedback";
 import {
   isDesktopRuntime,
   isElectronRuntime,
@@ -4538,13 +4537,6 @@ export function SessionRoute() {
       hasUsableModel={hasUsableModel}
       providers={providers}
       mcpConnectedCount={mcpConnectedCount}
-      onSendFeedback={() => {
-        platform.openLink(
-          buildFeedbackUrl({
-            entrypoint: "status-bar",
-          }),
-        );
-      }}
       onOpenSettings={() => handleOpenSettings("/settings/general")}
       onOpenExtensions={() => handleOpenExtensions()}
       onLibraryStart={onboardingImprovement && denAuth.isSignedIn ? (kind) => {
@@ -4636,7 +4628,6 @@ export function SessionRoute() {
             fallbackEndpoints={dashboardFallbackEndpoints}
             onCreateApp={startAppConversation}
             headerActionsTarget={dashboardRouteActive && !appsRouteActive ? dashboardHeaderActionsTarget : null}
-            onSignIn={() => handleOpenSettings("/settings/cloud-account")}
           />
         </WorkspaceProvider>,
       } : undefined}
@@ -4670,7 +4661,6 @@ export function SessionRoute() {
           } : undefined}
           workspaceId={selectedWorkspaceId}
           headerActionsTarget={automationsHeaderActionsTarget}
-          onSignIn={() => handleOpenSettings("/settings/cloud-account")}
         />
       ) : dashboardRouteActive && retainedArtifactsScope ? <></> : dashboardRouteActive ? (
         <WorkspaceProvider
@@ -4685,7 +4675,6 @@ export function SessionRoute() {
             fallbackEndpoints={dashboardFallbackEndpoints}
             onCreateApp={startAppConversation}
             headerActionsTarget={dashboardHeaderActionsTarget}
-            onSignIn={() => handleOpenSettings("/settings/cloud-account")}
           />
         </WorkspaceProvider>
       ) : undefined)}

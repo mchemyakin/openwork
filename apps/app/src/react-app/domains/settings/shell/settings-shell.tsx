@@ -1,7 +1,6 @@
 /** @jsxImportSource react */
 import type * as React from "react";
 import { useRef } from "react";
-import { DesktopUpdateButton } from "../state/desktop-updater-provider";
 import { ChevronDown, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -208,9 +207,6 @@ export function SettingsShell(props: SettingsShellProps) {
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 text-gray-10 titlebar-no-drag">
                   {findButton}
-                  <PublicPart path="settings.frame.updates" active={active} value={{}}>
-                    <DesktopUpdateButton />
-                  </PublicPart>
                   <PublicPart path="settings.frame.notifications" active={active} value={{}}>
                     <NotificationBell />
                   </PublicPart>

@@ -41,8 +41,6 @@ export type PreferencesViewProps = {
   autoCompactContext: boolean;
   autoCompactContextBusy: boolean;
   onToggleAutoCompactContext: () => void;
-  analyticsEnabled: boolean;
-  onToggleAnalytics: () => void;
   followUpDefault: FollowUpDefault;
   onFollowUpDefaultChange: (value: FollowUpDefault) => void;
   keepAwake: boolean;
@@ -300,32 +298,6 @@ export function PreferencesView(props: PreferencesViewProps) {
           </PublicPart>
         </LayoutSection>
       ) : null}
-
-      <LayoutSection>
-        <PublicPart path="settings.general.preferences.privacy.heading" value={{}}>
-          <LayoutSectionHeader>
-            <LayoutSectionTitle>{t("settings.privacy_title")}</LayoutSectionTitle>
-            <LayoutSectionDescription>{t("settings.privacy_section_desc")}</LayoutSectionDescription>
-          </LayoutSectionHeader>
-        </PublicPart>
-
-        <PublicPart path="settings.general.preferences.privacy.analytics" value={{ disabled: props.busy }}>
-          <LayoutSectionItem>
-            <LayoutSectionItemHeader>
-              <LayoutSectionItemTitle>{t("settings.analytics_toggle")}</LayoutSectionItemTitle>
-              <LayoutSectionItemDescription>{t("settings.analytics_toggle_desc")}</LayoutSectionItemDescription>
-              <LayoutSectionItemHeaderActions>
-                <Switch
-                  aria-label={t("settings.analytics_toggle")}
-                  checked={props.analyticsEnabled}
-                  disabled={props.busy}
-                  onCheckedChange={props.onToggleAnalytics}
-                />
-              </LayoutSectionItemHeaderActions>
-            </LayoutSectionItemHeader>
-          </LayoutSectionItem>
-        </PublicPart>
-      </LayoutSection>
 
     </LayoutStack>
   );

@@ -1,16 +1,11 @@
 /** @jsxImportSource react */
 import {
   ArrowRight,
-  ArrowUpRight,
-  Cloud,
   Cog,
   FolderLock,
   Keyboard,
-  LifeBuoy,
   MessagesSquare,
-  MessageCircle,
   Paintbrush,
-  RefreshCcw,
   Sparkles,
   Terminal,
   Wrench,
@@ -18,7 +13,6 @@ import {
 
 import { t } from "../../../../i18n";
 import type { SettingsTab } from "../../../../app/types";
-import { Button } from "@/components/ui/button";
 import { PublicPart } from "@/react-app/kernel/modules/public-part";
 
 export type GeneralSettingsViewProps = {
@@ -26,8 +20,6 @@ export type GeneralSettingsViewProps = {
   projects?: boolean;
   onOpenChatSettings?: () => void;
   developerMode: boolean;
-  onSendFeedback: () => void;
-  onReportIssue: () => void;
 };
 
 type SettingsCardDefinition = { tab: SettingsTab; icon: typeof Sparkles }
@@ -42,11 +34,9 @@ const workspaceCards: SettingsCardDefinition[] = [
 
 const globalCards: SettingsCardDefinition[] = [
   { tab: "ai", icon: Sparkles, title: "AI Providers", desc: "Connect services that provide AI models." },
-  { tab: "cloud-account", icon: Cloud, titleKey: "den.account_title", descKey: "den.account_description" },
   { tab: "appearance", icon: Paintbrush, title: "Appearance", desc: "Theme, font size, and display." },
   { tab: "shortcuts", icon: Keyboard, title: "Keyboard shortcuts", desc: "Keys that switch to your saved models." },
   { tab: "environment", icon: Terminal, title: "Environment", desc: "Environment variables and paths." },
-  { tab: "updates", icon: RefreshCcw, title: "Updates", desc: "App version and update channel." },
 ];
 
 const projectAppCards = [...workspaceCards, ...globalCards].map((card): SettingsCardDefinition =>
@@ -124,51 +114,7 @@ export function GeneralSettingsView(props: GeneralSettingsViewProps) {
         {({ label }) => cards("global", label, props.projects ? projectAppCards : globalCards)}
       </PublicPart>
     ),
-    help: (
-      <PublicPart path="settings.general.help" value={{ label: "Help" }}>
-        {({ label }) => (
-          <div className="space-y-3">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-dls-secondary">
-              {label}
-            </div>
-            <div className="rounded-2xl border border-dls-border bg-dls-surface p-4">
-              <div className="space-y-3">
-                <div>
-                  <PublicPart path="settings.general.help.heading" value={{ label: t("settings.feedback_title"), Icon: LifeBuoy }}>
-                    {({ label, Icon }) => (
-                      <div className="flex items-center gap-2">
-                        <Icon size={14} className="text-dls-secondary" />
-                        <div className="text-[13px] font-medium text-dls-text">{label}</div>
-                      </div>
-                    )}
-                  </PublicPart>
-                  <div className="mt-1 max-w-[58ch] text-[11px] text-dls-secondary">{t("settings.feedback_desc")}</div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <PublicPart path="settings.general.help.feedback" value={{ label: t("settings.send_feedback"), Icon: MessageCircle }}>
-                    {({ label, Icon }) => (
-                      <Button variant="outline" size="sm" onClick={props.onSendFeedback}>
-                        <Icon size={12} />
-                        {label}
-                        <ArrowUpRight size={11} />
-                      </Button>
-                    )}
-                  </PublicPart>
-                  <PublicPart path="settings.general.help.reportIssue" value={{ label: t("settings.report_issue") }}>
-                    {({ label }) => (
-                      <Button variant="outline" size="sm" onClick={props.onReportIssue}>
-                        {label}
-                        <ArrowUpRight size={11} />
-                      </Button>
-                    )}
-                  </PublicPart>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </PublicPart>
-    ),
+    help: null,
   };
   return (
     <PublicPart path="settings.general" value={{ slots }}>
@@ -176,7 +122,6 @@ export function GeneralSettingsView(props: GeneralSettingsViewProps) {
         <div className="w-full max-w-3xl space-y-8">
           {slots.workspace}
           {slots.global}
-          {slots.help}
         </div>
       )}
     </PublicPart>
