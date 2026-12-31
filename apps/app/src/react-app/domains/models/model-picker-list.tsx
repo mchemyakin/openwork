@@ -256,7 +256,8 @@ function ModelPickerRows({ options, current, query, onQueryChange, onSelect, foc
           <PublicPart path="models.picker.empty" value={{ label: "No models yet", canConnect: Boolean(onConnectProvider) }}>
             {({ label }) => <p>{label}</p>}
           </PublicPart>
-          <p className="text-muted-foreground">{onConnectProvider ? <>Connect a provider, or turn OpenWork Free back on in {onOpenProviderSettings ? <button type="button" className="text-foreground underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none" onClick={onOpenProviderSettings}>AI providers</button> : "AI providers"}.</> : "Your organization manages model access. Ask your workspace owner or admin."}</p>
+          {/* Local-only fork: no "OpenWork Free" cloud fallback to re-enable — point at local providers instead. */}
+          <p className="text-muted-foreground">{onConnectProvider ? <>Connect a provider in {onOpenProviderSettings ? <button type="button" className="text-foreground underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none" onClick={onOpenProviderSettings}>AI providers</button> : "AI providers"}, or start a local model server (Ollama, LM Studio).</> : "Your organization manages model access. Ask your workspace owner or admin."}</p>
         </div> : null}
         <CommandList>
           {(group: ModelGroup) => <CommandGroup key={group.value} items={group.items}>
