@@ -1476,10 +1476,14 @@ browserPanel = createBrowserPanel({
   remoteDebugPort,
   getWindow: () => mainWindow,
   onDeepLink: (urls) => queueDeepLinks(urls),
-  // Whether website rules were ever in force on this computer. Kept across
-  // restarts and sign-outs, so the browser opens no page before the first
-  // verified answer; computers that never had them see no change.
-  websiteRulesWereInForce: existsSync(websiteRulesInForcePath()),
+  // Local-only fork: there is no control plane, so organization website rules
+  // can never be in force here. Upstream gates every page on a machine that
+  // once had rules until the Den-verified rules are pushed from the app window;
+  // this fork removed that push with the cloud config sync, which would leave
+  // the browser waiting for rules forever on machines that kept an old
+  // "rules were in force" marker in userData. Start with empty rules (allow by
+  // default) instead; the marker file is simply ignored.
+  websiteRulesWereInForce: false,
   onWebsiteRulesInForce: () => {
     try {
       writeFileSync(websiteRulesInForcePath(), "1", { mode: 0o600 });
