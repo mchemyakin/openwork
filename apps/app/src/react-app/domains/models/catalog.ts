@@ -16,8 +16,18 @@ function costsNothing(model: { cost?: { input?: number; output?: number } }) {
   return model.cost?.input === 0 && model.cost?.output === 0;
 }
 
+// Local-only fork: hide the vendor free/cloud model providers from the chat model
+// picker — "OpenWork Models"/"OpenWork Free" (providerID "openwork" / AUTO_PROVIDER_ID
+// "openwork-free", GPT-6 Luna), the "Smart" auto-router (AUTO_ROUTER_PROVIDER_ID
+// "openwork-auto", routed through the vendor gateway) and "Claude Code"
+// (CLAUDE_AGENT_PROVIDER_ID "claude-agent", Fable). The user's own local providers
+// (Ollama / OpenAI-compatible) are untouched.
+const HIDDEN_MODEL_PROVIDER_IDS = new Set(["openwork", "openwork-free", "openwork-auto", "claude-agent"]);
+
 export function runtimeModelOptions(data: ProviderList, isNewProvider: (providerId: string) => boolean = () => false): ModelOption[] {
-  return getConnectedProviderItems(data).flatMap((provider) => Object.entries(provider.models).map(([id, model]): ModelOption => {
+  return getConnectedProviderItems(data)
+    .filter((provider) => !HIDDEN_MODEL_PROVIDER_IDS.has(provider.id))
+    .flatMap((provider) => Object.entries(provider.models).map(([id, model]): ModelOption => {
     const summary = getModelBehaviorSummary(provider.id, model, null, provider.name);
     const ref = { providerID: provider.id, modelID: id };
     return {
@@ -61,7 +71,8 @@ export function buildModelCatalog(input: ModelCatalogInput): ModelCatalog {
   const autoHidden = input.autoPending === true || freeAutoSwitchedOff(input.autoStatus);
   const freeAutoCovered = freeAutoCoveredByOpenWorkModels(entitled);
   const offered = entitled.filter((option) => autoHidden ? !isAutoModel(option) : !(freeAutoCovered && isFreeAutoModel(option)));
-  const listed = input.restrictToCloud ? offered : hideBuiltInZenFallback(offered);
+  const listed = (input.restrictToCloud ? offered : hideBuiltInZenFallback(offered))
+    .filter((option) => !HIDDEN_MODEL_PROVIDER_IDS.has(option.providerID));
   return { known, options: withAutoDefaultPin(listed, input.autoStatus) };
 }
 

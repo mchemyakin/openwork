@@ -14,7 +14,7 @@ import { isAutoRouterModel, managesOwnBehavior, type ModelPickerCatalogState, ty
 
 const chordClass = "hidden shrink-0 rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-sans text-xs leading-none text-muted-foreground sm:inline-flex";
 
-export function ModelPickerFooter({ effortButtonRef, effortLabel, effortShortcut, canChangeEffort, onOpenEffort, fast, onConnectProvider }: {
+export function ModelPickerFooter({ effortButtonRef, effortLabel, effortShortcut, canChangeEffort, onOpenEffort, fast, onConnectProvider, showEffort = true }: {
   effortButtonRef?: React.Ref<HTMLButtonElement>;
   effortLabel: string;
   effortShortcut: string;
@@ -22,10 +22,15 @@ export function ModelPickerFooter({ effortButtonRef, effortLabel, effortShortcut
   onOpenEffort: () => void;
   fast?: { on: boolean; shortcut: string; disabled: boolean; onToggle: () => void };
   onConnectProvider?: () => void;
+  // Local-only fork: the "Effort" row is dead UI for local models without behavior
+  // options ("Unavailable") and for vendor auto models ("Managed by OpenWork"), so
+  // the panel only asks for it when the selected model actually has effort controls.
+  showEffort?: boolean;
 }) {
+  if (!showEffort && !fast && !onConnectProvider) return null;
   return <PublicPart path="models.picker.footer" value={{ canConnect: Boolean(onConnectProvider), canChangeEffort, hasFast: Boolean(fast) }}>
     <div className="border-t border-border p-1.5" data-testid="model-behavior-rows">
-      <PublicPart path="models.picker.footer.effort" value={{ label: "Effort", Icon: ChevronRight, disabled: !canChangeEffort }}>
+      {showEffort ? <PublicPart path="models.picker.footer.effort" value={{ label: "Effort", Icon: ChevronRight, disabled: !canChangeEffort }}>
         {({ label, Icon, disabled }) => <button ref={effortButtonRef} type="button" data-testid="model-effort" disabled={disabled} onClick={onOpenEffort}
           className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent">
           <span className="min-w-0 flex-1">{label}</span>
@@ -33,7 +38,7 @@ export function ModelPickerFooter({ effortButtonRef, effortLabel, effortShortcut
           <kbd className={chordClass}>{effortShortcut}</kbd>
           <Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
         </button>}
-      </PublicPart>
+      </PublicPart> : null}
       {fast ? <PublicPart path="models.picker.footer.fast" value={{ enabled: fast.on, disabled: fast.disabled }}>
         <div className="flex h-9 items-center gap-2.5 px-2 text-sm" title={FAST_PRICING_WARNING}>
           <span className="min-w-0 flex-1">Fast mode</span>
@@ -116,6 +121,7 @@ export function ModelPickerPanel(props: ModelPickerPanelProps) {
     onOpenProviderSettings={props.onOpenProviderSettings} onSetWorkspaceDefault={props.onSetWorkspaceDefault} currentBehaviorValue={behaviorValue}
     openWorkModelsSyncing={props.autoVisible && props.openWorkModelsSyncing} onReloadWorkspace={props.onReloadWorkspace} onRetryAuto={props.catalogState.onRetry} footer={<>
       <ModelPickerFooter effortButtonRef={effortButtonRef} effortLabel={effortValueLabel} effortShortcut={thinkingModeShortcutLabel(shortcutOs)} canChangeEffort={canChangeEffort} onOpenEffort={() => setEffort(true)}
+        showEffort={Boolean(selected) && hasEffort && !autoSelected}
         fast={selected && onBehaviorChange && !autoSelected && controls.hasFast ? { on: controls.fast, shortcut: fastModeShortcutLabel(shortcutOs), disabled: controls.toggleValue === undefined,
           onToggle: () => { if (controls.toggleValue !== undefined) onBehaviorChange(controls.toggleValue); } } : undefined}
         onConnectProvider={props.onConnectProvider} />
