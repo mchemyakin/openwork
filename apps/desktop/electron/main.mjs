@@ -2253,15 +2253,35 @@ function macosVibrancyForCurrentTheme() {
   return nativeTheme.shouldUseDarkColors ? "under-window" : "sidebar";
 }
 
+// Native window chrome matched to the app theme. Without explicit colors the
+// titleBarOverlay and the white-by-default window background show through a
+// dark UI as a white title bar and white edges; these mirror the app's
+// --background/--sidebar dark (#111113) and light (#fcfcfd) surfaces.
+function windowChromeColors() {
+  return nativeTheme.shouldUseDarkColors
+    ? { background: "#111113", symbol: "#fcfcfd" }
+    : { background: "#fcfcfd", symbol: "#111113" };
+}
+
+function windowTitleBarOverlay() {
+  const { background, symbol } = windowChromeColors();
+  return { height: 40, color: background, symbolColor: symbol };
+}
+
 function applyNativeTheme(mode) {
   nativeTheme.themeSource = mode;
 
-  if (process.platform !== "darwin") {
+  if (process.platform === "darwin") {
+    mainWindow?.setVibrancy(macosVibrancyForCurrentTheme());
+    mainWindow?.setBackgroundColor("#00000001");
     return true;
   }
 
-  mainWindow?.setVibrancy(macosVibrancyForCurrentTheme());
-  mainWindow?.setBackgroundColor("#00000001");
+  // Windows/Linux: keep the native title bar and window background in sync with
+  // the app theme (the renderer calls this on load via __setNativeTheme) so a
+  // dark UI never shows white chrome.
+  mainWindow?.setTitleBarOverlay?.(windowTitleBarOverlay());
+  mainWindow?.setBackgroundColor(windowChromeColors().background);
 
   return true;
 }
@@ -3105,9 +3125,12 @@ async function createMainWindowInner() {
       visualEffectState: "active",
     });
   } else {
+    // Explicit dark/light chrome so the title bar and window edges never show
+    // the white default against a dark UI; the renderer re-syncs on load.
     Object.assign(windowAppearanceOptions, {
+      backgroundColor: windowChromeColors().background,
       titleBarStyle: "hidden",
-      titleBarOverlay: { height: 40 },
+      titleBarOverlay: windowTitleBarOverlay(),
     });
   }
 
